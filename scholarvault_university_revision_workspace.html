@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScholarVault — Academic Revision Workspace</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js for Client-Side PDF Parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Google Fonts: Inter & Newsreader -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F8F9F6',
+            card: '#FFFFFF',
+            sage: {
+              50: '#F2F5F1',
+              100: '#E3EAE2',
+              200: '#C7D5C5',
+              500: '#648162',
+              600: '#536D51',
+              700: '#425841',
+            },
+            ink: {
+              DEFAULT: '#1E2420',
+              muted: '#5A655D',
+              subtle: '#8A948D',
+            },
+            borderline: '#E5E8E2',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Newsreader', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F8F9F6;
+      color: #1E2420;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 3D Flashcard Flip Animation */
+    .perspective-1000 {
+      perspective: 1200px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8F9F6;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D2D8CE;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #648162;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sage-100 selection:text-ink">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Custom Modal Overlay (Replaces alert / confirm) -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/40 backdrop-blur-xs p-4">
+    <div class="bg-white border border-borderline rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <h3 id="modal-title" class="text-lg font-semibold text-ink">Notice</h3>
+        <button onclick="window.closeModal()" class="text-ink-muted hover:text-ink p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="modal-body" class="text-sm text-ink-muted leading-relaxed mb-6"></p>
+      <div id="modal-actions" class="flex justify-end gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== AUTHENTICATION SCREEN ==================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-white border border-borderline rounded-2xl p-6 sm:p-8 shadow-xs">
+      <!-- Brand Header -->
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-sage-500 text-white flex items-center justify-center shadow-xs">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-serif text-2xl font-semibold text-ink tracking-tight">ScholarVault</h1>
+          <p class="text-xs text-ink-muted">No-Email University Revision Workspace</p>
+        </div>
+      </div>
+
+      <!-- Auth Mode Switcher -->
+      <div class="grid grid-cols-3 gap-1 p-1 bg-paper rounded-xl border border-borderline mb-6">
+        <button id="tab-login" onclick="window.setAuthMode('login')" class="py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-ink shadow-2xs transition">
+          Student In
+        </button>
+        <button id="tab-register" onclick="window.setAuthMode('register')" class="py-2 text-xs sm:text-sm font-medium rounded-lg text-ink-muted hover:text-ink transition">
+          New Student
+        </button>
+        <button id="tab-admin" onclick="window.setAuthMode('admin')" class="py-2 text-xs sm:text-sm font-medium rounded-lg text-ink-muted hover:text-ink transition flex items-center justify-center gap-1">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-sage-600"></i>
+          <span>Admin</span>
+        </button>
+      </div>
+
+      <!-- Admin Helper Banner (Shown only in Admin Mode) -->
+      <div id="admin-auth-hint" class="hidden mb-4 p-3 rounded-xl bg-sage-50 border border-sage-200 text-xs text-sage-700 space-y-1">
+        <div class="flex items-center justify-between font-semibold">
+          <span>Course Coordinator / Admin Access</span>
+          <button type="button" onclick="window.fillDefaultAdmin()" class="underline hover:text-ink">Auto-fill Preset</button>
+        </div>
+        <p id="admin-hint-text" class="text-[11px] text-ink-muted">Default Admin ID: <strong class="font-mono text-ink">9999</strong> · Default PIN: <strong class="font-mono text-ink">1234</strong> (changeable inside Admin Panel).</p>
+      </div>
+
+      <!-- Auth Form -->
+      <form id="auth-form" onsubmit="window.handleAuthSubmit(event)" class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label id="auth-id-label" for="auth-usernumber" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              User Number (4–8 digits)
+            </label>
+            <button type="button" id="btn-generate-id" onclick="window.generateUniqueUserNumber()" class="hidden text-xs font-medium text-sage-600 hover:text-sage-700 inline-flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Generate Number
+            </button>
+          </div>
+          <div class="relative">
+            <input
+              id="auth-usernumber"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{4,8}"
+              maxlength="8"
+              required
+              placeholder="e.g. 482910"
+              class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-ink font-mono text-base tracking-widest focus:outline-none focus:border-sage-500 focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <div id="register-name-group" class="hidden">
+          <label for="auth-displayname" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
+            Study Nickname (Optional)
+          </label>
+          <input
+            id="auth-displayname"
+            type="text"
+            maxlength="30"
+            placeholder="e.g. Alex — BSc Biology"
+            class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-ink text-sm focus:outline-none focus:border-sage-500 focus:bg-white transition"
+          />
+        </div>
+
+        <div>
+          <label for="auth-pin" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
+            Personal PIN (4–6 digits)
+          </label>
+          <input
+            id="auth-pin"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]{4,6}"
+            maxlength="6"
+            required
+            placeholder="••••"
+            class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-ink font-mono text-base tracking-widest focus:outline-none focus:border-sage-500 focus:bg-white transition"
+          />
+        </div>
+
+        <div id="auth-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700"></div>
+
+        <button
+          type="submit"
+          id="auth-submit-btn"
+          class="w-full py-2.5 px-4 bg-sage-500 hover:bg-sage-600 text-white font-medium rounded-xl transition flex items-center justify-center gap-2 shadow-xs"
+        >
+          <span>Access Study Vault</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-borderline flex items-center justify-between text-xs text-ink-muted">
+        <span class="inline-flex items-center gap-1.5">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="db-status-text">Connecting cloud vault...</span>
+        </span>
+        <span>Zero email required</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN WORKSPACE SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex-col lg:flex-row">
+    <!-- Sidebar (Desktop) / Topbar (Mobile) -->
+    <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-borderline flex flex-col shrink-0">
+      <div class="p-4 sm:p-5 flex items-center justify-between border-b border-borderline">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sage-500 text-white flex items-center justify-center">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <span class="font-serif text-lg font-semibold text-ink block leading-none">ScholarVault</span>
+            <span id="header-user-badge" class="text-[11px] font-mono text-sage-600 font-medium mt-1 block">ID: #000000</span>
+          </div>
+        </div>
+        <button onclick="window.logoutUser()" title="Switch User / Log Out" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-borderline text-xs font-medium text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Switch
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex lg:flex-col gap-1 p-2.5 sm:p-3 overflow-x-auto">
+        <button onclick="window.navigateTo('dashboard')" data-nav="dashboard" class="nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition bg-sage-50 text-sage-700">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+          <span>Dashboard</span>
+        </button>
+        <button onclick="window.navigateTo('admin')" data-nav="admin" id="nav-btn-admin" class="nav-item hidden items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0 text-sage-600"></i>
+          <span>Admin Control</span>
+        </button>
+        <button onclick="window.navigateTo('upload')" data-nav="upload" class="nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="file-up" class="w-4 h-4 shrink-0"></i>
+          <span id="nav-upload-label">Course Materials</span>
+        </button>
+        <button onclick="window.navigateTo('flashcards')" data-nav="flashcards" class="nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+          <span>Flashcards</span>
+          <span id="nav-due-badge" class="ml-auto text-[11px] px-1.5 py-0.5 rounded-full bg-sage-100 text-sage-700 font-semibold hidden">0</span>
+        </button>
+        <button onclick="window.navigateTo('quiz')" data-nav="quiz" class="nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="help-circle" class="w-4 h-4 shrink-0"></i>
+          <span>Quiz Arena</span>
+        </button>
+        <button onclick="window.navigateTo('schedule')" data-nav="schedule" class="nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper">
+          <i data-lucide="calendar-days" class="w-4 h-4 shrink-0"></i>
+          <span>Study Schedule</span>
+        </button>
+      </nav>
+
+      <!-- Desktop User Card & Logout -->
+      <div class="hidden lg:block mt-auto p-4 border-t border-borderline">
+        <div class="p-3 rounded-xl bg-paper border border-borderline mb-2.5">
+          <p id="sidebar-user-name" class="text-xs font-semibold text-ink truncate">Student</p>
+          <p id="sidebar-user-id" class="text-[11px] font-mono text-ink-muted mt-0.5">User #000000</p>
+        </div>
+        <button onclick="window.logoutUser()" class="w-full py-2 px-3 rounded-xl border border-borderline bg-white hover:bg-paper text-xs font-medium text-ink-muted hover:text-ink flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Switch User / Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Viewport -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+
+      <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 id="dash-greeting" class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Welcome back</h2>
+            <p class="text-sm text-ink-muted mt-1">Here is your active recall & exam preparation summary.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="window.navigateTo('upload')" class="px-4 py-2 rounded-xl bg-white border border-borderline hover:border-sage-500 text-sm font-medium text-ink inline-flex items-center gap-2 transition">
+              <i data-lucide="plus" class="w-4 h-4 text-sage-600"></i> Add Lecture Notes
+            </button>
+            <button onclick="window.navigateTo('flashcards')" class="px-4 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium inline-flex items-center gap-2 transition">
+              <i data-lucide="play" class="w-4 h-4"></i> Review Due Cards
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Metrics Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white border border-borderline rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between text-ink-muted mb-2">
+              <span class="text-xs font-medium">Modules</span>
+              <i data-lucide="folder" class="w-4 h-4 text-sage-600"></i>
+            </div>
+            <p id="stat-modules" class="text-2xl font-bold text-ink">0</p>
+            <p class="text-xs text-ink-subtle mt-1">Active courses</p>
+          </div>
+
+          <div class="bg-white border border-borderline rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between text-ink-muted mb-2">
+              <span class="text-xs font-medium">Flashcard Mastery</span>
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-sage-600"></i>
+            </div>
+            <p id="stat-mastery" class="text-2xl font-bold text-ink">0%</p>
+            <p id="stat-cards-sub" class="text-xs text-ink-subtle mt-1">0 / 0 cards mastered</p>
+          </div>
+
+          <div class="bg-white border border-borderline rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between text-ink-muted mb-2">
+              <span class="text-xs font-medium">Quiz Average</span>
+              <i data-lucide="award" class="w-4 h-4 text-sage-600"></i>
+            </div>
+            <p id="stat-quiz-avg" class="text-2xl font-bold text-ink">—</p>
+            <p id="stat-quiz-sub" class="text-xs text-ink-subtle mt-1">0 quizzes completed</p>
+          </div>
+
+          <div class="bg-white border border-borderline rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between text-ink-muted mb-2">
+              <span class="text-xs font-medium">Schedule Readiness</span>
+              <i data-lucide="calendar-check" class="w-4 h-4 text-sage-600"></i>
+            </div>
+            <p id="stat-schedule-pct" class="text-2xl font-bold text-ink">0%</p>
+            <p id="stat-schedule-sub" class="text-xs text-ink-subtle mt-1">0 / 0 tasks done</p>
+          </div>
+        </div>
+
+        <!-- Two-Column Overview -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Modules Breakdown -->
+          <div class="lg:col-span-2 bg-white border border-borderline rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-ink">University Modules & Official Exam Dates</h3>
+              <button onclick="window.navigateTo('upload')" class="text-xs font-medium text-sage-600 hover:underline">View Materials</button>
+            </div>
+            <div id="dash-modules-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Upcoming Study Tasks -->
+          <div class="bg-white border border-borderline rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-ink">Next Study Tasks</h3>
+              <button onclick="window.navigateTo('schedule')" class="text-xs font-medium text-sage-600 hover:underline">Full Plan</button>
+            </div>
+            <div id="dash-tasks-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 1B: ADMIN CONTROL PANEL ==================== -->
+      <section id="view-admin" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sage-100 text-sage-700 text-xs font-semibold mb-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>Admin Curriculum & Cohort Console</span>
+            </div>
+            <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Course Administration</h2>
+            <p class="text-sm text-ink-muted mt-1">Publish modules, set official exam dates, curate shared flashcards/quizzes, and manage student accounts.</p>
+          </div>
+          <button onclick="window.navigateTo('upload')" class="px-4 py-2.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium inline-flex items-center gap-2 shadow-xs transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Upload & Publish Lecture Content</span>
+          </button>
+        </div>
+
+        <!-- Admin Sub-Tabs -->
+        <div class="flex flex-wrap gap-2 border-b border-borderline pb-3">
+          <button onclick="window.setAdminSubTab('curriculum')" id="admin-subtab-curriculum" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sage-500 text-white transition">
+            1. Modules & Exam Dates
+          </button>
+          <button onclick="window.setAdminSubTab('bank')" id="admin-subtab-bank" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-borderline text-ink-muted hover:text-ink transition">
+            2. Shared Flashcards & Quiz Bank
+          </button>
+          <button onclick="window.setAdminSubTab('students')" id="admin-subtab-students" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-borderline text-ink-muted hover:text-ink transition">
+            3. Student Roster & Security
+          </button>
+        </div>
+
+        <!-- SUB-TAB A: MODULES & OFFICIAL EXAM DATES -->
+        <div id="admin-panel-curriculum" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form onsubmit="window.handleAdminSaveModule(event)" class="bg-white border border-borderline rounded-2xl p-5 space-y-4 h-fit">
+            <div class="flex items-center justify-between">
+              <h3 id="admin-mod-form-title" class="font-semibold text-ink text-sm uppercase tracking-wider">Create Shared Module</h3>
+              <button type="button" id="btn-cancel-mod-edit" onclick="window.resetAdminModuleForm()" class="hidden text-xs text-ink-muted hover:text-ink">Cancel Edit</button>
+            </div>
+            <input type="hidden" id="admin-edit-mod-id" value="" />
+
+            <div>
+              <label class="block text-xs font-medium text-ink-muted mb-1">Module Code & Name</label>
+              <input id="admin-mod-title" type="text" required placeholder="e.g. CS302: Operating Systems" class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm focus:outline-none focus:border-sage-500 focus:bg-white" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-ink-muted mb-1">Official Exam Date</label>
+              <input id="admin-mod-examdate" type="date" required class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm focus:outline-none focus:border-sage-500 focus:bg-white" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-ink-muted mb-1">Course Description / Syllabus Focus</label>
+              <textarea id="admin-mod-desc" rows="3" placeholder="Key exam topics, weighting, or instructions for students..." class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm focus:outline-none focus:border-sage-500 focus:bg-white"></textarea>
+            </div>
+
+            <button type="submit" id="admin-mod-submit-btn" class="w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium transition">
+              Publish Module to All Students
+            </button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white border border-borderline rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-ink">Published Cohort Modules</h3>
+              <span id="admin-mod-count-badge" class="text-xs font-medium text-sage-700 bg-sage-50 px-2.5 py-1 rounded-full">0 Modules</span>
+            </div>
+            <div id="admin-modules-table" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- SUB-TAB B: SHARED FLASHCARDS & QUIZ BANK EDITOR -->
+        <div id="admin-panel-bank" class="hidden space-y-4">
+          <div class="bg-white border border-borderline rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-semibold text-ink">Curate Shared Flashcards & Quiz Questions</h3>
+              <p class="text-xs text-ink-muted">Edit or remove published items across all student accounts.</p>
+            </div>
+            <select id="admin-bank-module-filter" onchange="window.renderAdminItemBank()" class="px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm">
+              <option value="ALL">All Published Modules</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white border border-borderline rounded-2xl p-5 space-y-3">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-sage-700">Published Flashcards</h4>
+              <div id="admin-flashcards-list" class="space-y-2.5 max-h-[32rem] overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="bg-white border border-borderline rounded-2xl p-5 space-y-3">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-sage-700">Published Quiz Questions</h4>
+              <div id="admin-quizzes-list" class="space-y-2.5 max-h-[32rem] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-TAB C: STUDENT ROSTER & ADMIN SECURITY -->
+        <div id="admin-panel-students" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Admin Credentials Manager -->
+          <form onsubmit="window.handleUpdateAdminCredentials(event)" class="bg-white border border-borderline rounded-2xl p-5 space-y-4 h-fit">
+            <h3 class="font-semibold text-ink text-sm uppercase tracking-wider">Admin Login Credentials</h3>
+            <p class="text-xs text-ink-muted">Customize your Admin Number and PIN used to access this control panel.</p>
+            <div>
+              <label class="block text-xs font-medium text-ink-muted mb-1">Admin Number (4–8 digits)</label>
+              <input id="admin-settings-number" type="text" pattern="[0-9]{4,8}" maxlength="8" required class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl font-mono text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-ink-muted mb-1">Admin PIN (4–6 digits)</label>
+              <input id="admin-settings-pin" type="text" pattern="[0-9]{4,6}" maxlength="6" required class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl font-mono text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium transition">
+              Update Admin Credentials
+            </button>
+          </form>
+
+          <!-- Student Roster -->
+          <div class="lg:col-span-2 bg-white border border-borderline rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-semibold text-ink">Registered Student Accounts</h3>
+                <p class="text-xs text-ink-muted">Monitor student revision progress or reset forgotten student PINs.</p>
+              </div>
+              <button onclick="window.loadStudentRoster()" class="px-3 py-1.5 rounded-xl border border-borderline bg-paper hover:bg-white text-xs font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+              </button>
+            </div>
+            <div id="admin-student-roster" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: UPLOAD & NOTES ==================== -->
+      <section id="view-upload" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 id="upload-view-heading" class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Upload & Study Content</h2>
+            <p id="upload-view-sub" class="text-sm text-ink-muted mt-1">Organize courses, upload PDFs or lecture text, and generate AI flashcards & quizzes.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Left Column: Module Management -->
+          <div class="bg-white border border-borderline rounded-2xl p-5 space-y-4 h-fit">
+            <h3 class="font-semibold text-ink text-sm uppercase tracking-wider">1. Select Module</h3>
+
+            <form id="quick-create-module-form" onsubmit="window.handleCreateModule(event)" class="space-y-2">
+              <input
+                id="new-module-title"
+                type="text"
+                required
+                placeholder="e.g. Cell Biology (BIO201)"
+                class="w-full px-3 py-2 bg-paper border border-borderline rounded-xl text-sm focus:outline-none focus:border-sage-500 focus:bg-white"
+              />
+              <div class="flex gap-2">
+                <input
+                  id="new-module-examdate"
+                  type="date"
+                  title="Official Exam Date"
+                  class="flex-1 px-3 py-2 bg-paper border border-borderline rounded-xl text-xs focus:outline-none focus:border-sage-500 focus:bg-white"
+                />
+                <button type="submit" class="px-3.5 py-2 bg-sage-500 hover:bg-sage-600 text-white rounded-xl text-sm font-medium shrink-0">
+                  Add
+                </button>
+              </div>
+            </form>
+
+            <div id="modules-selector-list" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Right Column: Content Input & AI Generation -->
+          <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white border border-borderline rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="content-box-heading" class="font-semibold text-ink">2. Add Lecture Material</h3>
+                  <p id="active-module-label" class="text-xs text-sage-600 font-medium mt-0.5">Target Module: None selected</p>
+                </div>
+
+                <!-- File Upload Trigger -->
+                <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 border border-sage-200 text-xs font-semibold inline-flex items-center gap-2 transition">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  <span>Upload PDF / TXT / MD</span>
+                  <input id="file-upload-input" type="file" accept=".pdf,.txt,.md,.csv" onchange="window.handleFileUpload(event)" class="hidden" />
+                </label>
+              </div>
+
+              <input
+                id="note-title-input"
+                type="text"
+                placeholder="Topic / Lecture Title (e.g. Week 4: Oxidative Phosphorylation)"
+                class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-sm focus:outline-none focus:border-sage-500 focus:bg-white"
+              />
+
+              <textarea
+                id="note-content-input"
+                rows="7"
+                placeholder="Paste your lecture notes, slide bullet points, or upload a PDF above to extract text automatically..."
+                class="w-full px-3.5 py-3 bg-paper border border-borderline rounded-xl text-sm leading-relaxed focus:outline-none focus:border-sage-500 focus:bg-white"
+              ></textarea>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onclick="window.saveNoteOnly()"
+                  class="px-4 py-2.5 rounded-xl border border-borderline bg-white hover:bg-paper text-sm font-medium text-ink inline-flex items-center gap-2 transition"
+                >
+                  <i data-lucide="save" class="w-4 h-4 text-ink-muted"></i>
+                  <span id="btn-save-note-label">Save Note Only</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-ai-generate"
+                  onclick="window.generateRevisionPackWithAI()"
+                  class="px-5 py-2.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium inline-flex items-center gap-2 shadow-xs transition"
+                >
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span id="btn-ai-generate-label">Generate Revision Pack with AI</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Saved Materials & Manual Card Creator -->
+            <div class="bg-white border border-borderline rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-semibold text-ink">Module Notes & Study Items</h3>
+                <button onclick="window.toggleManualItemForm()" class="text-xs font-semibold text-sage-600 hover:text-sage-700 inline-flex items-center gap-1">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Flashcard / Question Manually
+                </button>
+              </div>
+
+              <!-- Collapsible Manual Item Form -->
+              <div id="manual-item-form" class="hidden p-4 rounded-xl bg-paper border border-borderline space-y-3">
+                <div class="flex gap-2">
+                  <button type="button" id="manual-type-card" onclick="window.setManualItemType('card')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sage-500 text-white">Flashcard</button>
+                  <button type="button" id="manual-type-quiz" onclick="window.setManualItemType('quiz')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-borderline text-ink-muted">Multiple-Choice Quiz</button>
+                </div>
+                <input id="manual-front" type="text" placeholder="Term / Question" class="w-full px-3 py-2 bg-white border border-borderline rounded-lg text-sm" />
+                <textarea id="manual-back" rows="2" placeholder="Definition / Correct Answer" class="w-full px-3 py-2 bg-white border border-borderline rounded-lg text-sm"></textarea>
+                <div id="manual-quiz-extras" class="hidden space-y-2">
+                  <input id="manual-opt-1" type="text" placeholder="Distractor Option 1" class="w-full px-3 py-1.5 bg-white border border-borderline rounded-lg text-xs" />
+                  <input id="manual-opt-2" type="text" placeholder="Distractor Option 2" class="w-full px-3 py-1.5 bg-white border border-borderline rounded-lg text-xs" />
+                  <input id="manual-opt-3" type="text" placeholder="Distractor Option 3" class="w-full px-3 py-1.5 bg-white border border-borderline rounded-lg text-xs" />
+                  <input id="manual-explanation" type="text" placeholder="Explanation (optional)" class="w-full px-3 py-1.5 bg-white border border-borderline rounded-lg text-xs" />
+                </div>
+                <div class="flex justify-end gap-2">
+                  <button type="button" onclick="window.toggleManualItemForm()" class="px-3 py-1.5 text-xs text-ink-muted">Cancel</button>
+                  <button type="button" onclick="window.saveManualItem()" class="px-4 py-1.5 rounded-lg bg-sage-500 text-white text-xs font-medium">Save Item</button>
+                </div>
+              </div>
+
+              <div id="module-notes-list" class="space-y-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: FLASHCARDS ==================== -->
+      <section id="view-flashcards" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Active Recall Flashcards</h2>
+            <p class="text-sm text-ink-muted mt-1">Click a card to flip, listen aloud, and rate your confidence for spaced repetition.</p>
+          </div>
+
+          <!-- Deck Filters -->
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="fc-module-filter" onchange="window.resetFlashcardSession()" class="px-3.5 py-2 bg-white border border-borderline rounded-xl text-sm text-ink focus:outline-none focus:border-sage-500">
+              <option value="ALL">All Modules</option>
+            </select>
+            <select id="fc-status-filter" onchange="window.resetFlashcardSession()" class="px-3.5 py-2 bg-white border border-borderline rounded-xl text-sm text-ink focus:outline-none focus:border-sage-500">
+              <option value="DUE">Due & Unmastered</option>
+              <option value="ALL">All Cards</option>
+              <option value="MASTERED">Mastered Only</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Flashcard Stage -->
+        <div id="fc-stage" class="max-w-2xl mx-auto space-y-5">
+          <!-- Progress Header -->
+          <div class="flex items-center justify-between text-xs text-ink-muted">
+            <span id="fc-counter">Card 0 of 0</span>
+            <span id="fc-mastery-tag" class="px-2.5 py-0.5 rounded-full bg-sage-50 text-sage-700 font-medium">New</span>
+          </div>
+
+          <!-- 3D Flip Card -->
+          <div onclick="window.flipFlashcard()" class="perspective-1000 cursor-pointer select-none h-80 sm:h-96 w-full">
+            <div id="fc-card-inner" class="relative w-full h-full transform-style-3d">
+              <!-- Front Face -->
+              <div class="absolute inset-0 backface-hidden bg-white border border-borderline rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xs">
+                <div class="flex items-center justify-between">
+                  <span id="fc-front-module" class="text-xs font-semibold uppercase tracking-wider text-sage-600">Module</span>
+                  <button type="button" onclick="event.stopPropagation(); window.speakCardText('front')" title="Listen to prompt" class="p-2 rounded-xl bg-paper hover:bg-sage-50 text-ink-muted hover:text-sage-700 transition">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div class="my-auto text-center px-2">
+                  <p id="fc-front-text" class="font-serif text-xl sm:text-2xl font-medium text-ink leading-snug">
+                    No flashcards available in this filter.
+                  </p>
+                </div>
+
+                <div class="text-center text-xs text-ink-subtle flex items-center justify-center gap-1.5">
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                  <span>Tap card to reveal answer</span>
+                </div>
+              </div>
+
+              <!-- Back Face -->
+              <div class="absolute inset-0 backface-hidden rotate-y-180 bg-sage-50/60 border border-sage-200 rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-sage-700">Answer & Explanation</span>
+                  <button type="button" onclick="event.stopPropagation(); window.speakCardText('back')" title="Listen to answer" class="p-2 rounded-xl bg-white hover:bg-sage-100 text-sage-700 transition">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div class="my-auto text-center space-y-3 overflow-y-auto max-h-56 px-2">
+                  <p id="fc-back-text" class="text-base sm:text-lg font-medium text-ink leading-relaxed"></p>
+                  <p id="fc-note-text" class="text-xs text-ink-muted italic"></p>
+                </div>
+
+                <div class="text-center text-xs text-ink-muted">
+                  Rate your recall below to schedule next review
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spaced Repetition Controls -->
+          <div id="fc-controls" class="grid grid-cols-3 gap-3">
+            <button onclick="window.rateFlashcard('hard')" class="py-3 px-3 rounded-2xl bg-white border border-borderline hover:border-amber-400 hover:bg-amber-50/50 text-center transition">
+              <span class="block text-sm font-semibold text-ink">Again / Hard</span>
+              <span class="block text-[11px] text-ink-muted mt-0.5">Review soon</span>
+            </button>
+            <button onclick="window.rateFlashcard('good')" class="py-3 px-3 rounded-2xl bg-white border border-borderline hover:border-sage-500 hover:bg-sage-50/50 text-center transition">
+              <span class="block text-sm font-semibold text-ink">Good</span>
+              <span class="block text-[11px] text-ink-muted mt-0.5">Next session (+2d)</span>
+            </button>
+            <button onclick="window.rateFlashcard('mastered')" class="py-3 px-3 rounded-2xl bg-sage-500 hover:bg-sage-600 text-white text-center transition shadow-xs">
+              <span class="block text-sm font-semibold">Mastered</span>
+              <span class="block text-[11px] text-sage-100 mt-0.5">Schedule (+7d)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: QUIZ ARENA ==================== -->
+      <section id="view-quiz" class="hidden space-y-6">
+        <div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Interactive Quiz Arena</h2>
+          <p class="text-sm text-ink-muted mt-1">Test exam readiness with shuffled multiple-choice questions and instant explanations.</p>
+        </div>
+
+        <!-- Quiz Setup Panel -->
+        <div id="quiz-setup-panel" class="max-w-2xl bg-white border border-borderline rounded-2xl p-6 space-y-5">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">1. Select Modules to Include</label>
+            <div id="quiz-module-checkboxes" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="quiz-count-select" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">2. Question Count</label>
+              <select id="quiz-count-select" class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-sm">
+                <option value="5">5 Questions (Quick Drill)</option>
+                <option value="10" selected>10 Questions (Standard)</option>
+                <option value="20">20 Questions (Deep Practice)</option>
+                <option value="ALL">All Available Questions</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="quiz-mode-select" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">3. Feedback Mode</label>
+              <select id="quiz-mode-select" class="w-full px-3.5 py-2.5 bg-paper border border-borderline rounded-xl text-sm">
+                <option value="instant">Instant Feedback & Explanation</option>
+                <option value="exam">Exam Mode (Score at End)</option>
+              </select>
+            </div>
+          </div>
+
+          <button onclick="window.startQuiz()" class="w-full py-3 px-5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white font-medium text-sm inline-flex items-center justify-center gap-2 transition">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span>Start Practice Quiz</span>
+          </button>
+        </div>
+
+        <!-- Active Quiz Runner -->
+        <div id="quiz-runner-panel" class="hidden max-w-2xl bg-white border border-borderline rounded-2xl p-6 sm:p-8 space-y-6">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs text-ink-muted">
+              <span id="quiz-progress-label">Question 1 of 10</span>
+              <span id="quiz-module-tag" class="font-medium text-sage-600">Module</span>
+            </div>
+            <div class="w-full h-2 bg-paper rounded-full overflow-hidden">
+              <div id="quiz-progress-bar" class="h-full bg-sage-500 transition-all duration-300" style="width: 10%"></div>
+            </div>
+          </div>
+
+          <h3 id="quiz-question-text" class="font-serif text-xl sm:text-2xl font-medium text-ink leading-snug"></h3>
+
+          <div id="quiz-options-container" class="space-y-2.5"></div>
+
+          <div id="quiz-feedback-box" class="hidden p-4 rounded-xl bg-paper border border-borderline text-sm text-ink-muted"></div>
+
+          <div class="flex justify-between items-center pt-2">
+            <button onclick="window.exitQuiz()" class="text-xs font-medium text-ink-muted hover:text-ink">Quit Quiz</button>
+            <button id="quiz-next-btn" onclick="window.nextQuizQuestion()" class="hidden px-5 py-2.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium">
+              Next Question
+            </button>
+          </div>
+        </div>
+
+        <!-- Quiz Summary Results -->
+        <div id="quiz-results-panel" class="hidden max-w-2xl bg-white border border-borderline rounded-2xl p-6 sm:p-8 space-y-6">
+          <div class="text-center space-y-2 pb-4 border-b border-borderline">
+            <span class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-sage-50 text-sage-600 mb-1">
+              <i data-lucide="award" class="w-6 h-6"></i>
+            </span>
+            <h3 class="font-serif text-2xl font-semibold text-ink">Quiz Complete</h3>
+            <p id="quiz-final-score" class="text-3xl font-bold text-sage-600">0 / 0 (0%)</p>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-3">Performance by Module</h4>
+            <div id="quiz-topic-breakdown" class="space-y-2"></div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="window.exitQuiz()" class="flex-1 py-2.5 px-4 rounded-xl border border-borderline bg-white hover:bg-paper text-sm font-medium text-ink">
+              New Quiz Setup
+            </button>
+            <button id="btn-retry-missed" onclick="window.retryMissedQuestions()" class="hidden flex-1 py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium">
+              Retry Missed Questions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: STUDY SCHEDULE ==================== -->
+      <section id="view-schedule" class="hidden space-y-6">
+        <div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">Smart Revision Timetable</h2>
+          <p class="text-sm text-ink-muted mt-1">Generate a balanced day-by-day plan leading up to your exam dates.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Schedule Generator Form -->
+          <form onsubmit="window.handleGenerateSchedule(event)" class="bg-white border border-borderline rounded-2xl p-5 space-y-4 h-fit">
+            <h3 class="font-semibold text-ink text-sm uppercase tracking-wider">Configure Exam Plan</h3>
+
+            <div class="p-3 rounded-xl bg-sage-50 border border-sage-200 text-xs text-sage-700 space-y-1.5">
+              <p class="font-semibold flex items-center gap-1.5">
+                <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+                <span>Official Exam Dates Synced</span>
+              </p>
+              <p class="text-[11px] text-ink-muted">We automatically prioritize modules based on your Admin's official exam dates, or use your custom fallback date below.</p>
+            </div>
+
+            <div>
+              <label for="sched-exam-date" class="block text-xs font-medium text-ink-muted mb-1">Fallback / Target Exam Date</label>
+              <input id="sched-exam-date" type="date" required class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm" />
+            </div>
+
+            <div>
+              <label for="sched-hours" class="block text-xs font-medium text-ink-muted mb-1">Daily Study Commitment (Hours)</label>
+              <select id="sched-hours" class="w-full px-3.5 py-2 bg-paper border border-borderline rounded-xl text-sm">
+                <option value="1">1 hour / day (Light)</option>
+                <option value="2" selected>2 hours / day (Balanced)</option>
+                <option value="3">3 hours / day (Intensive)</option>
+                <option value="4">4+ hours / day (Exam Crunch)</option>
+              </select>
+            </div>
+
+            <div>
+              <span class="block text-xs font-medium text-ink-muted mb-1.5">Active Modules to Schedule</span>
+              <div id="sched-modules-list" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>Generate Timetable</span>
+            </button>
+          </form>
+
+          <!-- Generated Day-by-Day Timetable -->
+          <div class="lg:col-span-2 space-y-4">
+            <div class="bg-white border border-borderline rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <h3 class="font-semibold text-ink">Your Revision Checklist</h3>
+                <p id="sched-summary-text" class="text-xs text-ink-muted mt-0.5">Configure your exam date to generate tasks.</p>
+              </div>
+              <span id="sched-badge" class="px-3 py-1 rounded-full bg-sage-50 text-sage-700 text-xs font-semibold">0% Done</span>
+            </div>
+
+            <div id="schedule-days-container" class="space-y-4"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== FIREBASE & APPLICATION LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Configure PDF.js Worker
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    // Environment & Firebase Setup
+    const appId = typeof __app_id !== "undefined" ? __app_id : "scholarvault-default";
+    const firebaseConfig = typeof __firebase_config !== "undefined" ? JSON.parse(__firebase_config) : null;
+
+    let app = null;
+    let db = null;
+    let auth = null;
+    let firebaseReady = false;
+    let sharedUnsubscribe = null;
+
+    // Application State
+    const state = {
+      authMode: "login", // 'login' | 'register' | 'admin'
+      isAdmin: false,
+      currentUser: null, // { userNumber, displayName, isAdmin }
+      selectedModuleId: null,
+      manualItemType: "card",
+      // Global Admin-Published Curriculum (Synced across all users)
+      sharedCurriculum: {
+        modules: [],
+        notes: [],
+        flashcards: [],
+        quizQuestions: [],
+      },
+      // Personal User Workspace (Personal notes, card mastery progress, quiz history, schedule)
+      personalData: {
+        modules: [],
+        notes: [],
+        flashcards: [],
+        quizQuestions: [],
+        cardProgress: {}, // { [cardId]: { status: 'new'|'learning'|'good'|'mastered', nextReview: iso } }
+        quizHistory: [],
+        schedule: [],
+      },
+      // Merged Effective View Data (Computed automatically)
+      data: {
+        modules: [],
+        notes: [],
+        flashcards: [],
+        quizQuestions: [],
+        quizHistory: [],
+        schedule: [],
+      },
+      // Flashcard session state
+      fcDeck: [],
+      fcIndex: 0,
+      fcFlipped: false,
+      // Quiz session state
+      quizSession: {
+        active: false,
+        questions: [],
+        currentIndex: 0,
+        score: 0,
+        mode: "instant",
+        answeredCurrent: false,
+        missed: [],
+        topicStats: {},
+      },
+    };
+
+    // Merge Shared Admin Curriculum + Personal Student Progress
+    function rebuildEffectiveData() {
+      const sharedMods = (state.sharedCurriculum.modules || []).map((m) => ({ ...m, isShared: true }));
+      const personalMods = (state.personalData.modules || []).map((m) => ({ ...m, isShared: false }));
+
+      const sharedNotes = (state.sharedCurriculum.notes || []).map((n) => ({ ...n, isShared: true }));
+      const personalNotes = (state.personalData.notes || []).map((n) => ({ ...n, isShared: false }));
+
+      const progressMap = state.personalData.cardProgress || {};
+      const sharedCards = (state.sharedCurriculum.flashcards || []).map((c) => {
+        const prog = progressMap[c.id];
+        return {
+          ...c,
+          isShared: true,
+          status: prog ? prog.status : "new",
+          nextReview: prog ? prog.nextReview : c.nextReview || new Date(0).toISOString(),
+        };
+      });
+      const personalCards = (state.personalData.flashcards || []).map((c) => ({ ...c, isShared: false }));
+
+      const sharedQuizzes = (state.sharedCurriculum.quizQuestions || []).map((q) => ({ ...q, isShared: true }));
+      const personalQuizzes = (state.personalData.quizQuestions || []).map((q) => ({ ...q, isShared: false }));
+
+      state.data = {
+        modules: [...sharedMods, ...personalMods],
+        notes: [...sharedNotes, ...personalNotes],
+        flashcards: [...sharedCards, ...personalCards],
+        quizQuestions: [...sharedQuizzes, ...personalQuizzes],
+        quizHistory: state.personalData.quizHistory || [],
+        schedule: state.personalData.schedule || [],
+      };
+    }
+
+    // ==================== INITIALIZATION & REALTIME SHARED SYNC ====================
+    async function initFirebase() {
+      const dot = document.getElementById("db-status-dot");
+      const label = document.getElementById("db-status-text");
+
+      if (!firebaseConfig) {
+        dot.className = "w-2 h-2 rounded-full bg-red-500";
+        label.textContent = "Cloud config unavailable";
+        return;
+      }
+
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // RULE 3: Authenticate FIRST before any Firestore access
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        firebaseReady = true;
+        dot.className = "w-2 h-2 rounded-full bg-sage-500";
+        label.textContent = "Cloud Vault Connected";
+
+        await ensureAdminAndSharedDocs();
+        subscribeToSharedCurriculum();
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        dot.className = "w-2 h-2 rounded-full bg-red-500";
+        label.textContent = "Connection error";
+      }
+    }
+
+    async function ensureAdminAndSharedDocs() {
+      if (!firebaseReady || !auth.currentUser) return;
+      // 1. Ensure Admin Config exists (default 9999 / 1234)
+      const adminConfigRef = doc(db, "artifacts", appId, "public", "data", "admin_config", "master");
+      const adminSnap = await getDoc(adminConfigRef);
+      if (!adminSnap.exists()) {
+        await setDoc(adminConfigRef, {
+          adminNumber: "9999",
+          adminPin: "1234",
+          displayName: "Course Coordinator (Admin)",
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
+      // 2. Ensure Shared Curriculum doc exists
+      const sharedRef = doc(db, "artifacts", appId, "public", "data", "shared_curriculum", "main");
+      const sharedSnap = await getDoc(sharedRef);
+      if (!sharedSnap.exists()) {
+        const defaultExamDate = new Date();
+        defaultExamDate.setDate(defaultExamDate.getDate() + 18);
+        const modId = "shared_mod_intro";
+        const initialShared = {
+          modules: [
+            {
+              id: modId,
+              title: "BIO101: Foundations of Cell Biology",
+              examDate: defaultExamDate.toISOString().split("T")[0],
+              description: "Core eukaryotic organelle structure, membrane transport, and bioenergetics.",
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          notes: [
+            {
+              id: "shared_note_1",
+              moduleId: modId,
+              title: "Lecture 1: Mitochondria & ATP Synthesis",
+              content:
+                "Mitochondria are double-membrane organelles responsible for aerobic respiration. The inner mitochondrial membrane folds into cristae to increase surface area for the electron transport chain and ATP synthase.",
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          flashcards: [
+            {
+              id: "shared_fc_1",
+              moduleId: modId,
+              front: "What is the primary function of mitochondrial cristae?",
+              back: "To increase the surface area of the inner mitochondrial membrane for the electron transport chain and ATP synthesis.",
+              note: "Official Course Deck",
+              nextReview: new Date(0).toISOString(),
+            },
+          ],
+          quizQuestions: [
+            {
+              id: "shared_qz_1",
+              moduleId: modId,
+              question: "Which structure increases surface area inside mitochondria for ATP production?",
+              options: ["Cristae", "Thylakoids", "Nuclear pores", "Ribosomal subunits"],
+              correctAnswer: "Cristae",
+              explanation: "Cristae are folds of the inner mitochondrial membrane housing ETC complexes and ATP synthase.",
+            },
+          ],
+        };
+        await setDoc(sharedRef, {
+          curriculumJson: JSON.stringify(initialShared),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    function subscribeToSharedCurriculum() {
+      if (!firebaseReady || !auth.currentUser) return;
+      if (sharedUnsubscribe) sharedUnsubscribe();
+
+      const sharedRef = doc(db, "artifacts", appId, "public", "data", "shared_curriculum", "main");
+      sharedUnsubscribe = onSnapshot(
+        sharedRef,
+        (snap) => {
+          if (snap.exists() && snap.data().curriculumJson) {
+            try {
+              const parsed = JSON.parse(snap.data().curriculumJson);
+              state.sharedCurriculum = {
+                modules: parsed.modules || [],
+                notes: parsed.notes || [],
+                flashcards: parsed.flashcards || [],
+                quizQuestions: parsed.quizQuestions || [],
+              };
+              rebuildEffectiveData();
+              if (state.currentUser) {
+                refreshAllViews();
+              }
+            } catch (e) {
+              console.error("Failed to parse shared curriculum:", e);
+            }
+          }
+        },
+        (err) => {
+          console.error("Shared curriculum listener error:", err);
+        }
+      );
+    }
+
+    // ==================== UI HELPERS (TOASTS & MODALS) ====================
+    window.showToast = function (message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors =
+        type === "error"
+          ? "bg-red-50 border-red-200 text-red-800"
+          : type === "success"
+          ? "bg-sage-50 border-sage-200 text-sage-700"
+          : "bg-white border-borderline text-ink";
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-md text-xs font-medium flex items-center justify-between gap-3 transition-all ${colors}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    };
+
+    window.openModal = function (title, body, actionsHtml = "") {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").textContent = body;
+      document.getElementById("modal-actions").innerHTML =
+        actionsHtml ||
+        `<button onclick="window.closeModal()" class="px-4 py-2 rounded-xl bg-sage-500 text-white text-xs font-medium">Close</button>`;
+      const modal = document.getElementById("custom-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.closeModal = function () {
+      const modal = document.getElementById("custom-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatExamCountdown(examDateStr) {
+      if (!examDateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exam = new Date(examDateStr + "T00:00:00");
+      const days = Math.ceil((exam - today) / (1000 * 60 * 60 * 24));
+      const formattedDate = exam.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      if (days < 0) return { label: `Exam passed (${formattedDate})`, badgeClass: "bg-gray-100 text-gray-600", days };
+      if (days === 0) return { label: `Exam Today (${formattedDate})`, badgeClass: "bg-red-100 text-red-700", days };
+      if (days <= 7) return { label: `Exam in ${days}d (${formattedDate})`, badgeClass: "bg-amber-100 text-amber-800", days };
+      return { label: `Exam: ${formattedDate} (${days}d left)`, badgeClass: "bg-sage-50 text-sage-700", days };
+    }
+
+    // ==================== AUTHENTICATION (STUDENT + ADMIN) ====================
+    window.setAuthMode = function (mode) {
+      state.authMode = mode;
+      const tabLogin = document.getElementById("tab-login");
+      const tabRegister = document.getElementById("tab-register");
+      const tabAdmin = document.getElementById("tab-admin");
+      const genBtn = document.getElementById("btn-generate-id");
+      const nameGroup = document.getElementById("register-name-group");
+      const adminHint = document.getElementById("admin-auth-hint");
+      const idLabel = document.getElementById("auth-id-label");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const errBox = document.getElementById("auth-error");
+
+      errBox.classList.add("hidden");
+
+      const activeTabClass = "py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-ink shadow-2xs transition flex items-center justify-center gap-1";
+      const inactiveTabClass = "py-2 text-xs sm:text-sm font-medium rounded-lg text-ink-muted hover:text-ink transition flex items-center justify-center gap-1";
+
+      tabLogin.className = mode === "login" ? activeTabClass : inactiveTabClass;
+      tabRegister.className = mode === "register" ? activeTabClass : inactiveTabClass;
+      tabAdmin.className = mode === "admin" ? activeTabClass : inactiveTabClass;
+
+      genBtn.classList.toggle("hidden", mode !== "register");
+      nameGroup.classList.toggle("hidden", mode !== "register");
+      adminHint.classList.toggle("hidden", mode !== "admin");
+
+      if (mode === "admin") {
+        idLabel.textContent = "Admin Number (4–8 digits)";
+        submitBtn.querySelector("span").textContent = "Sign In as Admin";
+      } else if (mode === "register") {
+        idLabel.textContent = "User Number (4–8 digits)";
+        submitBtn.querySelector("span").textContent = "Create Student Vault";
+      } else {
+        idLabel.textContent = "User Number (4–8 digits)";
+        submitBtn.querySelector("span").textContent = "Access Study Vault";
+      }
+    };
+
+    window.fillDefaultAdmin = async function () {
+      if (!firebaseReady || !auth.currentUser) return;
+      const adminConfigRef = doc(db, "artifacts", appId, "public", "data", "admin_config", "master");
+      const snap = await getDoc(adminConfigRef);
+      if (snap.exists()) {
+        document.getElementById("auth-usernumber").value = snap.data().adminNumber || "9999";
+        document.getElementById("auth-pin").value = snap.data().adminPin || "1234";
+        window.showToast("Filled Admin credentials", "info");
+      }
+    };
+
+    window.generateUniqueUserNumber = async function () {
+      if (!firebaseReady || !auth.currentUser) {
+        window.showToast("Connecting to vault, please wait...", "info");
+        return;
+      }
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const candidate = String(Math.floor(100000 + Math.random() * 900000));
+        const accountRef = doc(db, "artifacts", appId, "public", "data", "vault_accounts", candidate);
+        const snap = await getDoc(accountRef);
+        if (!snap.exists()) {
+          document.getElementById("auth-usernumber").value = candidate;
+          window.showToast(`Generated available ID #${candidate}`, "success");
+          return;
+        }
+      }
+      window.showToast("Could not verify ID uniqueness, try again.", "error");
+    };
+
+    window.handleAuthSubmit = async function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      errBox.classList.add("hidden");
+
+      if (!firebaseReady || !auth.currentUser) {
+        errBox.textContent = "Database connection is still initializing. Please try again in a second.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const userNumber = document.getElementById("auth-usernumber").value.trim();
+      const pin = document.getElementById("auth-pin").value.trim();
+      const displayName = document.getElementById("auth-displayname").value.trim();
+
+      if (!/^\d{4,8}$/.test(userNumber)) {
+        errBox.textContent = "Number must be 4 to 8 numeric digits.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!/^\d{4,6}$/.test(pin)) {
+        errBox.textContent = "PIN must be 4 to 6 numeric digits.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const submitBtn = document.getElementById("auth-submit-btn");
+      submitBtn.disabled = true;
+
+      try {
+        // ---- ADMIN LOGIN FLOW ----
+        if (state.authMode === "admin") {
+          const adminConfigRef = doc(db, "artifacts", appId, "public", "data", "admin_config", "master");
+          const adminSnap = await getDoc(adminConfigRef);
+          const cfg = adminSnap.exists()
+            ? adminSnap.data()
+            : { adminNumber: "9999", adminPin: "1234", displayName: "Course Coordinator (Admin)" };
+
+          if (userNumber !== cfg.adminNumber || pin !== cfg.adminPin) {
+            errBox.textContent = "Invalid Admin Number or Admin PIN.";
+            errBox.classList.remove("hidden");
+            submitBtn.disabled = false;
+            return;
+          }
+
+          document.getElementById("admin-settings-number").value = cfg.adminNumber;
+          document.getElementById("admin-settings-pin").value = cfg.adminPin;
+
+          enterWorkspace(
+            {
+              userNumber: cfg.adminNumber,
+              displayName: cfg.displayName || "Course Coordinator (Admin)",
+              isAdmin: true,
+            },
+            {
+              modules: [],
+              notes: [],
+              flashcards: [],
+              quizQuestions: [],
+              cardProgress: {},
+              quizHistory: [],
+              schedule: [],
+            }
+          );
+          window.showToast("Signed in as Course Admin.", "success");
+          return;
+        }
+
+        // ---- STUDENT REGISTER / LOGIN FLOW ----
+        const accountRef = doc(db, "artifacts", appId, "public", "data", "vault_accounts", userNumber);
+        const accountSnap = await getDoc(accountRef);
+
+        if (state.authMode === "register") {
+          if (accountSnap.exists()) {
+            errBox.textContent = `User Number #${userNumber} is already taken. Choose another or click Generate Number.`;
+            errBox.classList.remove("hidden");
+            submitBtn.disabled = false;
+            return;
+          }
+
+          const blankPersonalData = {
+            modules: [],
+            notes: [],
+            flashcards: [],
+            quizQuestions: [],
+            cardProgress: {},
+            quizHistory: [],
+            schedule: [],
+          };
+
+          const newAccount = {
+            userNumber,
+            pin,
+            displayName: displayName || `Scholar #${userNumber}`,
+            createdAt: new Date().toISOString(),
+            workspaceJson: JSON.stringify(blankPersonalData),
+          };
+
+          await setDoc(accountRef, newAccount);
+          enterWorkspace({ ...newAccount, isAdmin: false }, blankPersonalData);
+          window.showToast(`Welcome! Student Account #${userNumber} created.`, "success");
+        } else {
+          if (!accountSnap.exists()) {
+            errBox.textContent = `No student account found for #${userNumber}. Switch to "New Student" to register.`;
+            errBox.classList.remove("hidden");
+            submitBtn.disabled = false;
+            return;
+          }
+
+          const accountData = accountSnap.data();
+          if (accountData.pin !== pin) {
+            errBox.textContent = "Incorrect PIN for this User Number.";
+            errBox.classList.remove("hidden");
+            submitBtn.disabled = false;
+            return;
+          }
+
+          const parsedPersonal = accountData.workspaceJson
+            ? JSON.parse(accountData.workspaceJson)
+            : {};
+
+          enterWorkspace({ ...accountData, isAdmin: false }, parsedPersonal);
+          window.showToast(`Signed in as #${userNumber}`, "success");
+        }
+      } catch (err) {
+        console.error("Auth error:", err);
+        errBox.textContent = "Unable to complete sign-in. Please check your connection.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    function enterWorkspace(account, personalWorkspace) {
+      state.isAdmin = Boolean(account.isAdmin);
+      state.currentUser = {
+        userNumber: account.userNumber,
+        displayName: account.displayName || `Scholar #${account.userNumber}`,
+        isAdmin: state.isAdmin,
+      };
+
+      state.personalData = {
+        modules: personalWorkspace.modules || [],
+        notes: personalWorkspace.notes || [],
+        flashcards: personalWorkspace.flashcards || [],
+        quizQuestions: personalWorkspace.quizQuestions || [],
+        cardProgress: personalWorkspace.cardProgress || {},
+        quizHistory: personalWorkspace.quizHistory || [],
+        schedule: personalWorkspace.schedule || [],
+      };
+
+      rebuildEffectiveData();
+      state.selectedModuleId = state.data.modules[0]?.id || null;
+
+      // Toggle Admin UI elements
+      const adminNavBtn = document.getElementById("nav-btn-admin");
+      if (state.isAdmin) {
+        adminNavBtn.classList.remove("hidden");
+        adminNavBtn.classList.add("flex");
+        document.getElementById("nav-upload-label").textContent = "Publish Content";
+        document.getElementById("upload-view-heading").textContent = "Publish Shared Course Content";
+        document.getElementById("upload-view-sub").textContent = "Upload lecture slides/notes to generate shared flashcards & quizzes for all students.";
+        document.getElementById("content-box-heading").textContent = "2. Upload Shared Lecture Material";
+        document.getElementById("btn-save-note-label").textContent = "Publish Shared Note";
+        document.getElementById("btn-ai-generate-label").textContent = "Generate & Publish Revision Pack with AI";
+      } else {
+        adminNavBtn.classList.add("hidden");
+        adminNavBtn.classList.remove("flex");
+        document.getElementById("nav-upload-label").textContent = "Course Materials";
+        document.getElementById("upload-view-heading").textContent = "Course Materials & Personal Notes";
+        document.getElementById("upload-view-sub").textContent = "Browse Admin-published lecture notes or add your own personal revision notes.";
+        document.getElementById("content-box-heading").textContent = "2. Add Personal Study Note";
+        document.getElementById("btn-save-note-label").textContent = "Save Personal Note";
+        document.getElementById("btn-ai-generate-label").textContent = "Generate Personal Revision Pack";
+      }
+
+      // Update Header & Sidebar Labels
+      document.getElementById("header-user-badge").textContent = state.isAdmin
+        ? `ADMIN #${state.currentUser.userNumber}`
+        : `ID: #${state.currentUser.userNumber}`;
+      document.getElementById("sidebar-user-name").textContent = state.currentUser.displayName;
+      document.getElementById("sidebar-user-id").textContent = state.isAdmin
+        ? `Admin #${state.currentUser.userNumber}`
+        : `Student #${state.currentUser.userNumber}`;
+      document.getElementById("dash-greeting").textContent = state.isAdmin
+        ? `Admin Workspace — ${state.currentUser.displayName}`
+        : `Welcome back, ${state.currentUser.displayName}`;
+
+      // Set default exam date from earliest shared module or +14 days
+      const upcomingExam = state.data.modules
+        .map((m) => m.examDate)
+        .filter(Boolean)
+        .sort()[0];
+      if (upcomingExam) {
+        document.getElementById("sched-exam-date").value = upcomingExam;
+      } else {
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + 14);
+        document.getElementById("sched-exam-date").value = futureDate.toISOString().split("T")[0];
+      }
+
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+      document.getElementById("app-shell").classList.add("flex");
+
+      window.navigateTo(state.isAdmin ? "admin" : "dashboard");
+      refreshAllViews();
+    }
+
+    window.logoutUser = function () {
+      state.currentUser = null;
+      state.isAdmin = false;
+      document.getElementById("auth-pin").value = "";
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("flex");
+      document.getElementById("auth-screen").classList.remove("hidden");
+      window.showToast("Signed out of vault.", "info");
+    };
+
+    // Persist Shared Curriculum (Admin writes)
+    async function persistSharedCurriculum() {
+      if (!firebaseReady || !auth.currentUser) return;
+      try {
+        const sharedRef = doc(db, "artifacts", appId, "public", "data", "shared_curriculum", "main");
+        await setDoc(sharedRef, {
+          curriculumJson: JSON.stringify(state.sharedCurriculum),
+          updatedAt: new Date().toISOString(),
+        });
+        rebuildEffectiveData();
+      } catch (err) {
+        console.error("Failed to save shared curriculum:", err);
+        window.showToast("Sync warning: could not publish curriculum changes.", "error");
+      }
+    }
+
+    // Persist Personal Student Workspace (Student writes)
+    async function persistPersonalWorkspace() {
+      if (!firebaseReady || !auth.currentUser || !state.currentUser || state.isAdmin) return;
+      try {
+        const accountRef = doc(
+          db,
+          "artifacts",
+          appId,
+          "public",
+          "data",
+          "vault_accounts",
+          state.currentUser.userNumber
+        );
+        await updateDoc(accountRef, {
+          workspaceJson: JSON.stringify(state.personalData),
+          updatedAt: new Date().toISOString(),
+        });
+        rebuildEffectiveData();
+      } catch (err) {
+        console.error("Failed to save personal workspace:", err);
+        window.showToast("Sync warning: could not save personal progress.", "error");
+      }
+    }
+
+    // ==================== NAVIGATION ====================
+    window.navigateTo = function (viewName) {
+      const views = ["dashboard", "admin", "upload", "flashcards", "quiz", "schedule"];
+      views.forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        if (!el) return;
+        if (v === viewName) {
+          el.classList.remove("hidden");
+        } else {
+          el.classList.add("hidden");
+        }
+      });
+
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        if (btn.classList.contains("hidden")) return;
+        if (btn.dataset.nav === viewName) {
+          btn.className =
+            "nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition bg-sage-50 text-sage-700";
+        } else {
+          btn.className =
+            "nav-item flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition text-ink-muted hover:text-ink hover:bg-paper";
+        }
+      });
+
+      if (viewName === "flashcards") {
+        window.resetFlashcardSession();
+      }
+      if (viewName === "admin" && state.isAdmin) {
+        renderAdminConsole();
+      }
+      refreshAllViews();
+    };
+
+    function refreshAllViews() {
+      rebuildEffectiveData();
+      renderDashboard();
+      renderModulesAndNotes();
+      populateFilterDropdowns();
+      renderSchedule();
+      updateDueBadge();
+      if (state.isAdmin) {
+        renderAdminConsole();
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function updateDueBadge() {
+      const dueCount = getDueFlashcards("ALL").length;
+      const badge = document.getElementById("nav-due-badge");
+      if (dueCount > 0) {
+        badge.textContent = dueCount;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    // ==================== ADMIN CONSOLE LOGIC ====================
+    window.setAdminSubTab = function (sub) {
+      const tabs = ["curriculum", "bank", "students"];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`admin-subtab-${t}`);
+        const panel = document.getElementById(`admin-panel-${t}`);
+        if (t === sub) {
+          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-sage-500 text-white transition";
+          panel.classList.remove("hidden");
+        } else {
+          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-borderline text-ink-muted hover:text-ink transition";
+          panel.classList.add("hidden");
+        }
+      });
+
+      if (sub === "students") {
+        window.loadStudentRoster();
+      } else if (sub === "bank") {
+        window.renderAdminItemBank();
+      }
+    };
+
+    function renderAdminConsole() {
+      if (!state.isAdmin) return;
+      const mods = state.sharedCurriculum.modules || [];
+      document.getElementById("admin-mod-count-badge").textContent = `${mods.length} Published`;
+
+      const tableEl = document.getElementById("admin-modules-table");
+      if (mods.length === 0) {
+        tableEl.innerHTML = `<p class="text-xs text-ink-muted py-4">No shared modules published yet. Use the form on the left to add your first module and exam date.</p>`;
+      } else {
+        tableEl.innerHTML = mods
+          .map((m) => {
+            const countdown = formatExamCountdown(m.examDate);
+            const cardCount = (state.sharedCurriculum.flashcards || []).filter((c) => c.moduleId === m.id).length;
+            const quizCount = (state.sharedCurriculum.quizQuestions || []).filter((q) => q.moduleId === m.id).length;
+            const noteCount = (state.sharedCurriculum.notes || []).filter((n) => n.moduleId === m.id).length;
+
+            return `
+              <div class="p-4 rounded-xl bg-paper border border-borderline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-sm text-ink">${escapeHtml(m.title)}</span>
+                    ${
+                      countdown
+                        ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${countdown.badgeClass}">${escapeHtml(countdown.label)}</span>`
+                        : ""
+                    }
+                  </div>
+                  ${m.description ? `<p class="text-xs text-ink-muted">${escapeHtml(m.description)}</p>` : ""}
+                  <p class="text-[11px] text-ink-subtle">${noteCount} lecture notes · ${cardCount} flashcards · ${quizCount} quiz questions</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="window.editAdminModule('${m.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-borderline hover:border-sage-500 text-xs font-medium text-ink">
+                    Edit
+                  </button>
+                  <button type="button" onclick="window.deleteModule('${m.id}', true)" class="px-3 py-1.5 rounded-lg bg-white border border-borderline hover:border-red-400 text-xs font-medium text-red-600">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Populate Admin Item Bank filter
+      const bankSelect = document.getElementById("admin-bank-module-filter");
+      const prevBankVal = bankSelect.value;
+      bankSelect.innerHTML =
+        `<option value="ALL">All Published Modules</option>` +
+        mods.map((m) => `<option value="${m.id}">${escapeHtml(m.title)}</option>`).join("");
+      if ([...bankSelect.options].some((o) => o.value === prevBankVal)) {
+        bankSelect.value = prevBankVal;
+      }
+      window.renderAdminItemBank();
+    }
+
+    window.handleAdminSaveModule = async function (e) {
+      e.preventDefault();
+      if (!state.isAdmin) return;
+
+      const editId = document.getElementById("admin-edit-mod-id").value;
+      const title = document.getElementById("admin-mod-title").value.trim();
+      const examDate = document.getElementById("admin-mod-examdate").value;
+      const description = document.getElementById("admin-mod-desc").value.trim();
+
+      if (!title || !examDate) return;
+
+      if (editId) {
+        const target = state.sharedCurriculum.modules.find((m) => m.id === editId);
+        if (target) {
+          target.title = title;
+          target.examDate = examDate;
+          target.description = description;
+        }
+        window.showToast(`Updated module "${title}"`, "success");
+      } else {
+        const newMod = {
+          id: "shared_mod_" + Date.now(),
+          title,
+          examDate,
+          description,
+          createdAt: new Date().toISOString(),
+        };
+        state.sharedCurriculum.modules.push(newMod);
+        state.selectedModuleId = newMod.id;
+        window.showToast(`Published module "${title}" to all students!`, "success");
+      }
+
+      window.resetAdminModuleForm();
+      await persistSharedCurriculum();
+      refreshAllViews();
+    };
+
+    window.editAdminModule = function (modId) {
+      const mod = state.sharedCurriculum.modules.find((m) => m.id === modId);
+      if (!mod) return;
+      document.getElementById("admin-edit-mod-id").value = mod.id;
+      document.getElementById("admin-mod-title").value = mod.title;
+      document.getElementById("admin-mod-examdate").value = mod.examDate || "";
+      document.getElementById("admin-mod-desc").value = mod.description || "";
+      document.getElementById("admin-mod-form-title").textContent = "Edit Published Module";
+      document.getElementById("admin-mod-submit-btn").textContent = "Save Module Changes";
+      document.getElementById("btn-cancel-mod-edit").classList.remove("hidden");
+    };
+
+    window.resetAdminModuleForm = function () {
+      document.getElementById("admin-edit-mod-id").value = "";
+      document.getElementById("admin-mod-title").value = "";
+      document.getElementById("admin-mod-examdate").value = "";
+      document.getElementById("admin-mod-desc").value = "";
+      document.getElementById("admin-mod-form-title").textContent = "Create Shared Module";
+      document.getElementById("admin-mod-submit-btn").textContent = "Publish Module to All Students";
+      document.getElementById("btn-cancel-mod-edit").classList.add("hidden");
+    };
+
+    window.renderAdminItemBank = function () {
+      const modFilter = document.getElementById("admin-bank-module-filter").value;
+      const cards = (state.sharedCurriculum.flashcards || []).filter(
+        (c) => modFilter === "ALL" || c.moduleId === modFilter
+      );
+      const quizzes = (state.sharedCurriculum.quizQuestions || []).filter(
+        (q) => modFilter === "ALL" || q.moduleId === modFilter
+      );
+
+      const fcList = document.getElementById("admin-flashcards-list");
+      fcList.innerHTML =
+        cards.length === 0
+          ? `<p class="text-xs text-ink-muted py-3">No shared flashcards in this module.</p>`
+          : cards
+              .map(
+                (c) => `
+              <div class="p-3 rounded-xl bg-paper border border-borderline flex items-start justify-between gap-2">
+                <div class="text-xs space-y-1">
+                  <p class="font-semibold text-ink">Q: ${escapeHtml(c.front)}</p>
+                  <p class="text-ink-muted">A: ${escapeHtml(c.back)}</p>
+                </div>
+                <button onclick="window.deleteSharedItem('flashcard', '${c.id}')" class="text-ink-subtle hover:text-red-600 p-1 shrink-0" title="Delete Flashcard">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `
+              )
+              .join("");
+
+      const qzList = document.getElementById("admin-quizzes-list");
+      qzList.innerHTML =
+        quizzes.length === 0
+          ? `<p class="text-xs text-ink-muted py-3">No shared quiz questions in this module.</p>`
+          : quizzes
+              .map(
+                (q) => `
+              <div class="p-3 rounded-xl bg-paper border border-borderline flex items-start justify-between gap-2">
+                <div class="text-xs space-y-1">
+                  <p class="font-semibold text-ink">${escapeHtml(q.question)}</p>
+                  <p class="text-sage-700 font-medium">Correct: ${escapeHtml(q.correctAnswer)}</p>
+                </div>
+                <button onclick="window.deleteSharedItem('quiz', '${q.id}')" class="text-ink-subtle hover:text-red-600 p-1 shrink-0" title="Delete Question">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `
+              )
+              .join("");
+
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.deleteSharedItem = async function (kind, itemId) {
+      if (!state.isAdmin) return;
+      if (kind === "flashcard") {
+        state.sharedCurriculum.flashcards = state.sharedCurriculum.flashcards.filter((c) => c.id !== itemId);
+      } else {
+        state.sharedCurriculum.quizQuestions = state.sharedCurriculum.quizQuestions.filter((q) => q.id !== itemId);
+      }
+      await persistSharedCurriculum();
+      refreshAllViews();
+      window.showToast("Removed item from shared bank.", "info");
+    };
+
+    window.handleUpdateAdminCredentials = async function (e) {
+      e.preventDefault();
+      if (!state.isAdmin || !firebaseReady || !auth.currentUser) return;
+      const newNum = document.getElementById("admin-settings-number").value.trim();
+      const newPin = document.getElementById("admin-settings-pin").value.trim();
+
+      if (!/^\d{4,8}$/.test(newNum) || !/^\d{4,6}$/.test(newPin)) {
+        window.showToast("Invalid Admin Number or PIN format.", "error");
+        return;
+      }
+
+      const adminConfigRef = doc(db, "artifacts", appId, "public", "data", "admin_config", "master");
+      await setDoc(adminConfigRef, {
+        adminNumber: newNum,
+        adminPin: newPin,
+        displayName: "Course Coordinator (Admin)",
+        updatedAt: new Date().toISOString(),
+      });
+      state.currentUser.userNumber = newNum;
+      document.getElementById("header-user-badge").textContent = `ADMIN #${newNum}`;
+      document.getElementById("sidebar-user-id").textContent = `Admin #${newNum}`;
+      window.showToast("Admin credentials updated!", "success");
+    };
+
+    window.loadStudentRoster = async function () {
+      if (!state.isAdmin || !firebaseReady || !auth.currentUser) return;
+      const rosterEl = document.getElementById("admin-student-roster");
+      rosterEl.innerHTML = `<p class="text-xs text-ink-muted py-2">Loading registered students...</p>`;
+
+      try {
+        // RULE 2: Simple collection query without orderBy/where
+        const accountsCol = collection(db, "artifacts", appId, "public", "data", "vault_accounts");
+        const snap = await getDocs(accountsCol);
+        const students = [];
+        snap.forEach((docSnap) => {
+          students.push(docSnap.data());
+        });
+
+        if (students.length === 0) {
+          rosterEl.innerHTML = `<p class="text-xs text-ink-muted py-3">No student accounts registered yet. Students can create an account on the login screen.</p>`;
+          return;
+        }
+
+        const totalSharedCards = (state.sharedCurriculum.flashcards || []).length;
+
+        rosterEl.innerHTML = students
+          .map((stu) => {
+            let ws = {};
+            try {
+              ws = stu.workspaceJson ? JSON.parse(stu.workspaceJson) : {};
+            } catch (_) {}
+            const prog = ws.cardProgress || {};
+            const masteredCount = Object.values(prog).filter((p) => p.status === "mastered").length;
+            const quizzesTaken = (ws.quizHistory || []).length;
+            const avgScore =
+              quizzesTaken > 0
+                ? Math.round(ws.quizHistory.reduce((s, q) => s + q.percentage, 0) / quizzesTaken) + "%"
+                : "—";
+
+            return `
+              <div class="p-3.5 rounded-xl bg-paper border border-borderline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white border border-borderline text-ink">#${escapeHtml(stu.userNumber)}</span>
+                    <span class="text-sm font-medium text-ink">${escapeHtml(stu.displayName || "Student")}</span>
+                  </div>
+                  <p class="text-xs text-ink-muted mt-1">
+                    Mastered: <strong>${masteredCount}/${totalSharedCards}</strong> cards · Quizzes: <strong>${quizzesTaken}</strong> (Avg: <strong>${avgScore}</strong>)
+                  </p>
+                </div>
+                <button type="button" onclick="window.promptResetStudentPin('${escapeHtml(stu.userNumber)}')" class="px-3 py-1.5 rounded-lg bg-white border border-borderline hover:border-sage-500 text-xs font-medium text-ink shrink-0">
+                  Reset PIN (to 0000)
+                </button>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (err) {
+        console.error("Roster load error:", err);
+        rosterEl.innerHTML = `<p class="text-xs text-red-600">Could not load student roster.</p>`;
+      }
+    };
+
+    window.promptResetStudentPin = function (userNumber) {
+      window.openModal(
+        `Reset PIN for Student #${userNumber}?`,
+        `This will reset Student #${userNumber}'s PIN to 0000 so they can sign back in.`,
+        `
+          <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-borderline text-xs font-medium text-ink">Cancel</button>
+          <button onclick="window.confirmResetStudentPin('${userNumber}')" class="px-4 py-2 rounded-xl bg-sage-500 text-white text-xs font-medium">Reset PIN to 0000</button>
+        `
+      );
+    };
+
+    window.confirmResetStudentPin = async function (userNumber) {
+      window.closeModal();
+      const accountRef = doc(db, "artifacts", appId, "public", "data", "vault_accounts", userNumber);
+      await updateDoc(accountRef, { pin: "0000" });
+      window.showToast(`Reset PIN for #${userNumber} to 0000`, "success");
+    };
+
+    // ==================== DASHBOARD RENDERING ====================
+    function renderDashboard() {
+      const { modules, flashcards, quizHistory, schedule } = state.data;
+
+      document.getElementById("stat-modules").textContent = modules.length;
+
+      const mastered = flashcards.filter((c) => c.status === "mastered").length;
+      const masteryPct = flashcards.length ? Math.round((mastered / flashcards.length) * 100) : 0;
+      document.getElementById("stat-mastery").textContent = `${masteryPct}%`;
+      document.getElementById("stat-cards-sub").textContent = `${mastered} / ${flashcards.length} cards mastered`;
+
+      if (quizHistory.length > 0) {
+        const avg = Math.round(
+          quizHistory.reduce((sum, q) => sum + q.percentage, 0) / quizHistory.length
+        );
+        document.getElementById("stat-quiz-avg").textContent = `${avg}%`;
+        document.getElementById("stat-quiz-sub").textContent = `${quizHistory.length} quizzes completed`;
+      } else {
+        document.getElementById("stat-quiz-avg").textContent = "—";
+        document.getElementById("stat-quiz-sub").textContent = "No quizzes yet";
+      }
+
+      const doneTasks = schedule.filter((t) => t.completed).length;
+      const schedPct = schedule.length ? Math.round((doneTasks / schedule.length) * 100) : 0;
+      document.getElementById("stat-schedule-pct").textContent = `${schedPct}%`;
+      document.getElementById("stat-schedule-sub").textContent = `${doneTasks} / ${schedule.length} tasks done`;
+
+      // Modules List with Official Exam Countdown
+      const modContainer = document.getElementById("dash-modules-list");
+      if (modules.length === 0) {
+        modContainer.innerHTML = `<p class="text-sm text-ink-muted py-4">No modules published yet.</p>`;
+      } else {
+        modContainer.innerHTML = modules
+          .map((m) => {
+            const mCards = flashcards.filter((c) => c.moduleId === m.id);
+            const mMastered = mCards.filter((c) => c.status === "mastered").length;
+            const mQuizzes = state.data.quizQuestions.filter((q) => q.moduleId === m.id).length;
+            const pct = mCards.length ? Math.round((mMastered / mCards.length) * 100) : 0;
+            const countdown = formatExamCountdown(m.examDate);
+
+            return `
+              <div class="p-3.5 rounded-xl bg-paper border border-borderline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-medium text-sm text-ink">${escapeHtml(m.title)}</p>
+                    ${
+                      m.isShared
+                        ? `<span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-sage-100 text-sage-700">Official</span>`
+                        : `<span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-white border border-borderline text-ink-muted">Personal</span>`
+                    }
+                    ${
+                      countdown
+                        ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${countdown.badgeClass}">${escapeHtml(countdown.label)}</span>`
+                        : ""
+                    }
+                  </div>
+                  <p class="text-xs text-ink-muted">${mCards.length} flashcards · ${mQuizzes} quiz questions</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div class="w-24 h-2 bg-white rounded-full overflow-hidden border border-borderline">
+                    <div class="h-full bg-sage-500" style="width: ${pct}%"></div>
+                  </div>
+                  <span class="text-xs font-semibold text-sage-700 w-9 text-right">${pct}%</span>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Upcoming Tasks
+      const taskContainer = document.getElementById("dash-tasks-list");
+      const pending = schedule.filter((t) => !t.completed).slice(0, 4);
+      if (pending.length === 0) {
+        taskContainer.innerHTML = `<p class="text-xs text-ink-muted py-3">No pending study tasks. Generate a revision plan in Study Schedule.</p>`;
+      } else {
+        taskContainer.innerHTML = pending
+          .map(
+            (t) => `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-paper border border-borderline cursor-pointer hover:border-sage-400 transition">
+              <input type="checkbox" onchange="window.toggleScheduleTask('${t.id}')" class="mt-0.5 accent-sage-600 rounded" />
+              <div class="text-xs">
+                <p class="font-medium text-ink">${escapeHtml(t.title)}</p>
+                <p class="text-ink-subtle mt-0.5">${escapeHtml(t.dateLabel)} · ${escapeHtml(t.moduleTitle)}</p>
+              </div>
+            </label>
+          `
+          )
+          .join("");
+      }
+    }
+
+    // ==================== MODULES, FILE PARSING & AI GENERATION ====================
+    window.handleCreateModule = async function (e) {
+      e.preventDefault();
+      const input = document.getElementById("new-module-title");
+      const examInput = document.getElementById("new-module-examdate");
+      const title = input.value.trim();
+      const examDate = examInput.value || "";
+      if (!title) return;
+
+      if (state.isAdmin) {
+        const newMod = {
+          id: "shared_mod_" + Date.now(),
+          title,
+          examDate,
+          description: "",
+          createdAt: new Date().toISOString(),
+        };
+        state.sharedCurriculum.modules.push(newMod);
+        state.selectedModuleId = newMod.id;
+        await persistSharedCurriculum();
+        window.showToast(`Published module "${title}" to all students`, "success");
+      } else {
+        const newMod = {
+          id: "mod_" + Date.now(),
+          title,
+          examDate,
+          createdAt: new Date().toISOString(),
+        };
+        state.personalData.modules.push(newMod);
+        state.selectedModuleId = newMod.id;
+        await persistPersonalWorkspace();
+        window.showToast(`Created personal module "${title}"`, "success");
+      }
+
+      input.value = "";
+      examInput.value = "";
+      refreshAllViews();
+    };
+
+    window.selectModule = function (modId) {
+      state.selectedModuleId = modId;
+      renderModulesAndNotes();
+    };
+
+    window.deleteModule = function (modId, isShared = false) {
+      if (isShared && !state.isAdmin) {
+        window.showToast("Only the Course Admin can delete official modules.", "error");
+        return;
+      }
+      window.openModal(
+        isShared ? "Delete Published Module?" : "Delete Personal Module?",
+        isShared
+          ? "This will remove this module, its lecture notes, flashcards, and quiz questions for ALL students."
+          : "This will remove your personal module along with its notes, flashcards, and quiz questions.",
+        `
+          <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-borderline text-xs font-medium text-ink">Cancel</button>
+          <button onclick="window.confirmDeleteModule('${modId}', ${isShared})" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-medium">Delete</button>
+        `
+      );
+    };
+
+    window.confirmDeleteModule = async function (modId, isShared) {
+      window.closeModal();
+      if (isShared && state.isAdmin) {
+        state.sharedCurriculum.modules = state.sharedCurriculum.modules.filter((m) => m.id !== modId);
+        state.sharedCurriculum.notes = state.sharedCurriculum.notes.filter((n) => n.moduleId !== modId);
+        state.sharedCurriculum.flashcards = state.sharedCurriculum.flashcards.filter((c) => c.moduleId !== modId);
+        state.sharedCurriculum.quizQuestions = state.sharedCurriculum.quizQuestions.filter((q) => q.moduleId !== modId);
+        await persistSharedCurriculum();
+      } else {
+        state.personalData.modules = state.personalData.modules.filter((m) => m.id !== modId);
+        state.personalData.notes = state.personalData.notes.filter((n) => n.moduleId !== modId);
+        state.personalData.flashcards = state.personalData.flashcards.filter((c) => c.moduleId !== modId);
+        state.personalData.quizQuestions = state.personalData.quizQuestions.filter((q) => q.moduleId !== modId);
+        await persistPersonalWorkspace();
+      }
+
+      rebuildEffectiveData();
+      if (state.selectedModuleId === modId) {
+        state.selectedModuleId = state.data.modules[0]?.id || null;
+      }
+      refreshAllViews();
+      window.showToast("Module deleted.", "info");
+    };
+
+    function renderModulesAndNotes() {
+      const modList = document.getElementById("modules-selector-list");
+      const activeLabel = document.getElementById("active-module-label");
+
+      if (state.data.modules.length === 0) {
+        modList.innerHTML = `<p class="text-xs text-ink-muted py-2">Create a module above to get started.</p>`;
+        activeLabel.textContent = "Target Module: None selected";
+      } else {
+        if (!state.selectedModuleId || !state.data.modules.some((m) => m.id === state.selectedModuleId)) {
+          state.selectedModuleId = state.data.modules[0].id;
+        }
+        const activeMod = state.data.modules.find((m) => m.id === state.selectedModuleId);
+        activeLabel.textContent = `Target Module: ${activeMod ? activeMod.title : "None"}`;
+
+        modList.innerHTML = state.data.modules
+          .map((m) => {
+            const isSelected = m.id === state.selectedModuleId;
+            const canDelete = state.isAdmin || !m.isShared;
+            return `
+              <div onclick="window.selectModule('${m.id}')" class="p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 transition ${
+              isSelected
+                ? "bg-sage-50 border-sage-500 text-ink font-medium"
+                : "bg-paper border-borderline text-ink-muted hover:text-ink"
+            }">
+                <div class="min-w-0">
+                  <span class="text-xs truncate block">${escapeHtml(m.title)}</span>
+                  ${
+                    m.examDate
+                      ? `<span class="text-[10px] text-sage-700 font-medium block mt-0.5">Exam: ${escapeHtml(m.examDate)}</span>`
+                      : ""
+                  }
+                </div>
+                ${
+                  canDelete
+                    ? `<button type="button" onclick="event.stopPropagation(); window.deleteModule('${m.id}', ${Boolean(m.isShared)})" class="text-ink-subtle hover:text-red-600 p-1 shrink-0">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>`
+                    : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-borderline text-ink-subtle shrink-0">Official</span>`
+                }
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Render Notes & Items for Selected Module
+      const notesList = document.getElementById("module-notes-list");
+      const modNotes = state.data.notes.filter((n) => n.moduleId === state.selectedModuleId);
+      const modCards = state.data.flashcards.filter((c) => c.moduleId === state.selectedModuleId);
+      const modQuizzes = state.data.quizQuestions.filter((q) => q.moduleId === state.selectedModuleId);
+
+      if (!state.selectedModuleId) {
+        notesList.innerHTML = `<p class="text-xs text-ink-muted">Select a module to view notes and study items.</p>`;
+        return;
+      }
+
+      let html = `
+        <div class="flex gap-3 text-xs text-ink-muted pb-2 border-b border-borderline">
+          <span><strong>${modNotes.length}</strong> Notes</span>
+          <span><strong>${modCards.length}</strong> Flashcards</span>
+          <span><strong>${modQuizzes.length}</strong> Quiz Questions</span>
+        </div>
+      `;
+
+      if (modNotes.length === 0 && modCards.length === 0) {
+        html += `<p class="text-xs text-ink-muted py-3">No study materials in this module yet. Paste lecture text or upload a file above.</p>`;
+      } else {
+        html += modNotes
+          .map(
+            (n) => `
+            <div class="p-3.5 rounded-xl bg-paper border border-borderline">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-ink">${escapeHtml(n.title)}</span>
+                  ${
+                    n.isShared
+                      ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sage-100 text-sage-700 font-semibold">Course Material</span>`
+                      : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-borderline text-ink-muted">Personal</span>`
+                  }
+                </div>
+                <span class="text-[11px] text-ink-subtle">${new Date(n.createdAt).toLocaleDateString()}</span>
+              </div>
+              <p class="text-xs text-ink-muted whitespace-pre-line line-clamp-4">${escapeHtml(n.content)}</p>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      notesList.innerHTML = html;
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // Client-side PDF / TXT / MD / CSV Upload
+    window.handleFileUpload = async function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const titleInput = document.getElementById("note-title-input");
+      const contentInput = document.getElementById("note-content-input");
+
+      if (!titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, "");
+      }
+
+      try {
+        if (file.name.toLowerCase().endsWith(".pdf")) {
+          if (!window.pdfjsLib) {
+            window.showToast("PDF parser is still loading, try again.", "error");
+            return;
+          }
+          window.showToast("Extracting text from PDF...", "info");
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let extractedText = "";
+          const maxPages = Math.min(pdf.numPages, 25);
+
+          for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const textContent = await page.getTextContent();
+            const pageStrings = textContent.items.map((item) => item.str);
+            extractedText += pageStrings.join(" ") + "\n\n";
+          }
+
+          contentInput.value = extractedText.trim();
+          window.showToast(`Extracted ${maxPages} page(s) from ${file.name}`, "success");
+        } else {
+          const text = await file.text();
+          contentInput.value = text.trim();
+          window.showToast(`Loaded "${file.name}"`, "success");
+        }
+      } catch (err) {
+        console.error("File read error:", err);
+        window.showToast("Could not read file. Try pasting text directly.", "error");
+      } finally {
+        event.target.value = "";
+      }
+    };
+
+    window.saveNoteOnly = async function () {
+      if (!state.selectedModuleId) {
+        window.showToast("Please create or select a module first.", "error");
+        return;
+      }
+      const title = document.getElementById("note-title-input").value.trim() || "Untitled Lecture Note";
+      const content = document.getElementById("note-content-input").value.trim();
+
+      if (!content) {
+        window.showToast("Please enter or upload some lecture content first.", "error");
+        return;
+      }
+
+      const noteObj = {
+        id: (state.isAdmin ? "shared_note_" : "note_") + Date.now(),
+        moduleId: state.selectedModuleId,
+        title,
+        content,
+        createdAt: new Date().toISOString(),
+      };
+
+      if (state.isAdmin) {
+        state.sharedCurriculum.notes.unshift(noteObj);
+        await persistSharedCurriculum();
+        window.showToast("Published lecture note to all students.", "success");
+      } else {
+        state.personalData.notes.unshift(noteObj);
+        await persistPersonalWorkspace();
+        window.showToast("Personal lecture note saved.", "success");
+      }
+
+      document.getElementById("note-title-input").value = "";
+      document.getElementById("note-content-input").value = "";
+      refreshAllViews();
+    };
+
+    // AI Revision Pack Generation (Gemini 3 Flash Preview with Structured JSON)
+    window.generateRevisionPackWithAI = async function () {
+      if (!state.selectedModuleId) {
+        window.showToast("Please create or select a module first.", "error");
+        return;
+      }
+      const title = document.getElementById("note-title-input").value.trim() || "Lecture Notes";
+      const content = document.getElementById("note-content-input").value.trim();
+
+      if (content.length < 25) {
+        window.showToast("Please paste or upload at least a few sentences of study notes.", "error");
+        return;
+      }
+
+      const btn = document.getElementById("btn-ai-generate");
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span>Analyzing Notes & Building Revision Pack...</span>`;
+
+      try {
+        const noteObj = {
+          id: (state.isAdmin ? "shared_note_" : "note_") + Date.now(),
+          moduleId: state.selectedModuleId,
+          title,
+          content,
+          createdAt: new Date().toISOString(),
+        };
+
+        if (state.isAdmin) {
+          state.sharedCurriculum.notes.unshift(noteObj);
+        } else {
+          state.personalData.notes.unshift(noteObj);
+        }
+
+        const truncatedContent = content.slice(0, 14000);
+        const prompt = `You are an expert university study assistant. Analyze the following lecture notes titled "${title}" and extract high-yield revision materials:
+1. Create 6 to 10 clear, atomic active-recall flashcards (front question/term, back concise answer/definition, and a short optional memory note).
+2. Create 5 to 8 challenging multiple-choice exam questions, each with 4 distinct options, the exact correctAnswer string matching one of the options, and a clear explanation.
+
+Lecture Notes:
+${truncatedContent}`;
+
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                flashcards: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      front: { type: "STRING" },
+                      back: { type: "STRING" },
+                      note: { type: "STRING" },
+                    },
+                    required: ["front", "back"],
+                  },
+                },
+                quizQuestions: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      question: { type: "STRING" },
+                      options: {
+                        type: "ARRAY",
+                        items: { type: "STRING" },
+                      },
+                      correctAnswer: { type: "STRING" },
+                      explanation: { type: "STRING" },
+                    },
+                    required: ["question", "options", "correctAnswer", "explanation"],
+                  },
+                },
+              },
+              required: ["flashcards", "quizQuestions"],
+            },
+          },
+        };
+
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const response = await fetchWithBackoff(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Empty response from AI");
+
+        const parsed = JSON.parse(rawText);
+        const nowIso = new Date().toISOString();
+        const prefix = state.isAdmin ? "shared_" : "";
+
+        const addedCards = (parsed.flashcards || []).map((c, idx) => ({
+          id: `${prefix}fc_${Date.now()}_${idx}`,
+          moduleId: state.selectedModuleId,
+          front: c.front,
+          back: c.back,
+          note: c.note || "",
+          status: "new",
+          nextReview: nowIso,
+        }));
+
+        const addedQuestions = (parsed.quizQuestions || []).map((q, idx) => ({
+          id: `${prefix}qz_${Date.now()}_${idx}`,
+          moduleId: state.selectedModuleId,
+          question: q.question,
+          options: q.options.slice(0, 4),
+          correctAnswer: q.options.includes(q.correctAnswer) ? q.correctAnswer : q.options[0],
+          explanation: q.explanation || "",
+        }));
+
+        if (state.isAdmin) {
+          state.sharedCurriculum.flashcards.push(...addedCards);
+          state.sharedCurriculum.quizQuestions.push(...addedQuestions);
+          await persistSharedCurriculum();
+        } else {
+          state.personalData.flashcards.push(...addedCards);
+          state.personalData.quizQuestions.push(...addedQuestions);
+          await persistPersonalWorkspace();
+        }
+
+        document.getElementById("note-title-input").value = "";
+        document.getElementById("note-content-input").value = "";
+
+        refreshAllViews();
+        window.showToast(
+          state.isAdmin
+            ? `Published ${addedCards.length} flashcards & ${addedQuestions.length} quiz questions to all students!`
+            : `Generated ${addedCards.length} flashcards & ${addedQuestions.length} quiz questions!`,
+          "success"
+        );
+      } catch (err) {
+        console.error("AI generation error:", err);
+        window.showToast("AI generation failed. Check connection or try shorter text.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        if (window.lucide) window.lucide.createIcons();
+      }
+    };
+
+    async function fetchWithBackoff(url, options, retries = 3, delay = 1000) {
+      for (let i = 0; i <= retries; i++) {
+        const res = await fetch(url, options);
+        if (res.ok) return res;
+        if (i === retries) throw new Error(`HTTP ${res.status}`);
+        await new Promise((r) => setTimeout(r, delay * Math.pow(2, i)));
+      }
+    }
+
+    // Manual Flashcard / Quiz Creation
+    window.toggleManualItemForm = function () {
+      document.getElementById("manual-item-form").classList.toggle("hidden");
+    };
+
+    window.setManualItemType = function (type) {
+      state.manualItemType = type;
+      const btnCard = document.getElementById("manual-type-card");
+      const btnQuiz = document.getElementById("manual-type-quiz");
+      const extras = document.getElementById("manual-quiz-extras");
+
+      if (type === "card") {
+        btnCard.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-sage-500 text-white";
+        btnQuiz.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-borderline text-ink-muted";
+        extras.classList.add("hidden");
+      } else {
+        btnQuiz.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-sage-500 text-white";
+        btnCard.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-borderline text-ink-muted";
+        extras.classList.remove("hidden");
+      }
+    };
+
+    window.saveManualItem = async function () {
+      if (!state.selectedModuleId) {
+        window.showToast("Select a module first.", "error");
+        return;
+      }
+      const front = document.getElementById("manual-front").value.trim();
+      const back = document.getElementById("manual-back").value.trim();
+
+      if (!front || !back) {
+        window.showToast("Please fill in both fields.", "error");
+        return;
+      }
+
+      const prefix = state.isAdmin ? "shared_" : "";
+
+      if (state.manualItemType === "card") {
+        const cardItem = {
+          id: `${prefix}fc_${Date.now()}`,
+          moduleId: state.selectedModuleId,
+          front,
+          back,
+          note: state.isAdmin ? "Official Course Card" : "Manual entry",
+          status: "new",
+          nextReview: new Date().toISOString(),
+        };
+        if (state.isAdmin) {
+          state.sharedCurriculum.flashcards.push(cardItem);
+        } else {
+          state.personalData.flashcards.push(cardItem);
+        }
+      } else {
+        const o1 = document.getElementById("manual-opt-1").value.trim() || "None of the above";
+        const o2 = document.getElementById("manual-opt-2").value.trim() || "All of the above";
+        const o3 = document.getElementById("manual-opt-3").value.trim() || "Not applicable";
+        const exp = document.getElementById("manual-explanation").value.trim();
+
+        const quizItem = {
+          id: `${prefix}qz_${Date.now()}`,
+          moduleId: state.selectedModuleId,
+          question: front,
+          options: [back, o1, o2, o3],
+          correctAnswer: back,
+          explanation: exp,
+        };
+        if (state.isAdmin) {
+          state.sharedCurriculum.quizQuestions.push(quizItem);
+        } else {
+          state.personalData.quizQuestions.push(quizItem);
+        }
+      }
+
+      document.getElementById("manual-front").value = "";
+      document.getElementById("manual-back").value = "";
+      document.getElementById("manual-opt-1").value = "";
+      document.getElementById("manual-opt-2").value = "";
+      document.getElementById("manual-opt-3").value = "";
+      document.getElementById("manual-explanation").value = "";
+      window.toggleManualItemForm();
+
+      if (state.isAdmin) {
+        await persistSharedCurriculum();
+      } else {
+        await persistPersonalWorkspace();
+      }
+      refreshAllViews();
+      window.showToast(state.isAdmin ? "Published item to cohort!" : "Study item added!", "success");
+    };
+
+    // ==================== FLASHCARDS (SPACED REPETITION & SPEECH) ====================
+    function populateFilterDropdowns() {
+      const fcSelect = document.getElementById("fc-module-filter");
+      const currentVal = fcSelect.value;
+      fcSelect.innerHTML =
+        `<option value="ALL">All Modules</option>` +
+        state.data.modules
+          .map((m) => `<option value="${m.id}">${escapeHtml(m.title)}</option>`)
+          .join("");
+      if ([...fcSelect.options].some((o) => o.value === currentVal)) {
+        fcSelect.value = currentVal;
+      }
+
+      // Quiz module checkboxes
+      const qzCheckboxes = document.getElementById("quiz-module-checkboxes");
+      if (state.data.modules.length === 0) {
+        qzCheckboxes.innerHTML = `<p class="text-xs text-ink-muted">No modules created yet.</p>`;
+      } else {
+        qzCheckboxes.innerHTML = state.data.modules
+          .map(
+            (m) => `
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-paper border border-borderline text-xs font-medium cursor-pointer hover:border-sage-500">
+              <input type="checkbox" value="${m.id}" checked class="quiz-mod-cb accent-sage-600" />
+              <span>${escapeHtml(m.title)}</span>
+            </label>
+          `
+          )
+          .join("");
+      }
+
+      // Schedule module checkboxes
+      const schedCheckboxes = document.getElementById("sched-modules-list");
+      if (state.data.modules.length === 0) {
+        schedCheckboxes.innerHTML = `<p class="text-xs text-ink-muted">No modules created yet.</p>`;
+      } else {
+        schedCheckboxes.innerHTML = state.data.modules
+          .map(
+            (m) => `
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-paper border border-borderline text-xs cursor-pointer">
+              <input type="checkbox" value="${m.id}" checked class="sched-mod-cb accent-sage-600" />
+              <span class="truncate">${escapeHtml(m.title)}</span>
+            </label>
+          `
+          )
+          .join("");
+      }
+    }
+
+    function getDueFlashcards(moduleId) {
+      const now = new Date();
+      return state.data.flashcards.filter((c) => {
+        const modOk = moduleId === "ALL" || c.moduleId === moduleId;
+        const isDue = c.status !== "mastered" || new Date(c.nextReview) <= now;
+        return modOk && isDue;
+      });
+    }
+
+    window.resetFlashcardSession = function () {
+      const modFilter = document.getElementById("fc-module-filter").value;
+      const statusFilter = document.getElementById("fc-status-filter").value;
+
+      let filtered = state.data.flashcards.filter(
+        (c) => modFilter === "ALL" || c.moduleId === modFilter
+      );
+
+      if (statusFilter === "DUE") {
+        const now = new Date();
+        filtered = filtered.filter((c) => c.status !== "mastered" || new Date(c.nextReview) <= now);
+      } else if (statusFilter === "MASTERED") {
+        filtered = filtered.filter((c) => c.status === "mastered");
+      }
+
+      state.fcDeck = filtered;
+      state.fcIndex = 0;
+      state.fcFlipped = false;
+      renderCurrentFlashcard();
+    };
+
+    function renderCurrentFlashcard() {
+      const inner = document.getElementById("fc-card-inner");
+      inner.classList.remove("rotate-y-180");
+      state.fcFlipped = false;
+
+      const counterEl = document.getElementById("fc-counter");
+      const tagEl = document.getElementById("fc-mastery-tag");
+      const modEl = document.getElementById("fc-front-module");
+      const frontEl = document.getElementById("fc-front-text");
+      const backEl = document.getElementById("fc-back-text");
+      const noteEl = document.getElementById("fc-note-text");
+      const controlsEl = document.getElementById("fc-controls");
+
+      if (state.fcDeck.length === 0) {
+        counterEl.textContent = "0 cards in selection";
+        tagEl.textContent = "All Caught Up";
+        modEl.textContent = "Revision Complete";
+        frontEl.textContent = "No cards match this filter. Switch filter to 'All Cards' or add more notes.";
+        backEl.textContent = "Great work!";
+        noteEl.textContent = "";
+        controlsEl.classList.add("opacity-40", "pointer-events-none");
+        return;
+      }
+
+      controlsEl.classList.remove("opacity-40", "pointer-events-none");
+      const card = state.fcDeck[state.fcIndex];
+      const mod = state.data.modules.find((m) => m.id === card.moduleId);
+
+      counterEl.textContent = `Card ${state.fcIndex + 1} of ${state.fcDeck.length}`;
+      tagEl.textContent =
+        card.status === "mastered" ? "Mastered" : card.status === "good" ? "Reviewing" : "Needs Practice";
+      modEl.textContent = mod ? mod.title : "General";
+      frontEl.textContent = card.front;
+      backEl.textContent = card.back;
+      noteEl.textContent = card.note ? `Note: ${card.note}` : "";
+    }
+
+    window.flipFlashcard = function () {
+      if (state.fcDeck.length === 0) return;
+      state.fcFlipped = !state.fcFlipped;
+      const inner = document.getElementById("fc-card-inner");
+      if (state.fcFlipped) {
+        inner.classList.add("rotate-y-180");
+      } else {
+        inner.classList.remove("rotate-y-180");
+      }
+    };
+
+    window.speakCardText = function (side) {
+      if (state.fcDeck.length === 0 || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const card = state.fcDeck[state.fcIndex];
+      const text = side === "front" ? card.front : card.back;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.98;
+      window.speechSynthesis.speak(utterance);
+    };
+
+    window.rateFlashcard = async function (rating) {
+      if (state.fcDeck.length === 0) return;
+      const currentCard = state.fcDeck[state.fcIndex];
+      const nextDate = new Date();
+      let newStatus = "learning";
+
+      if (rating === "hard") {
+        newStatus = "learning";
+        nextDate.setMinutes(nextDate.getMinutes() + 10);
+      } else if (rating === "good") {
+        newStatus = "good";
+        nextDate.setDate(nextDate.getDate() + 2);
+      } else if (rating === "mastered") {
+        newStatus = "mastered";
+        nextDate.setDate(nextDate.getDate() + 7);
+      }
+
+      if (currentCard.isShared) {
+        // Store spaced repetition progress personally per student
+        if (!state.personalData.cardProgress) state.personalData.cardProgress = {};
+        state.personalData.cardProgress[currentCard.id] = {
+          status: newStatus,
+          nextReview: nextDate.toISOString(),
+        };
+      } else {
+        const target = state.personalData.flashcards.find((c) => c.id === currentCard.id);
+        if (target) {
+          target.status = newStatus;
+          target.nextReview = nextDate.toISOString();
+        }
+      }
+
+      await persistPersonalWorkspace();
+      rebuildEffectiveData();
+      updateDueBadge();
+      renderDashboard();
+
+      if (state.fcIndex + 1 < state.fcDeck.length) {
+        state.fcIndex++;
+        renderCurrentFlashcard();
+      } else {
+        window.showToast("Deck session complete!", "success");
+        window.resetFlashcardSession();
+      }
+    };
+
+    // ==================== INTERACTIVE QUIZ ARENA ====================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    window.startQuiz = function (customQuestions = null) {
+      let pool = [];
+
+      if (customQuestions) {
+        pool = customQuestions;
+      } else {
+        const selectedMods = [...document.querySelectorAll(".quiz-mod-cb:checked")].map((cb) => cb.value);
+        if (selectedMods.length === 0) {
+          window.showToast("Select at least one module for your quiz.", "error");
+          return;
+        }
+        pool = state.data.quizQuestions.filter((q) => selectedMods.includes(q.moduleId));
+        if (pool.length === 0) {
+          window.showToast("No quiz questions found in selected modules. Generate some first!", "error");
+          return;
+        }
+        const countVal = document.getElementById("quiz-count-select").value;
+        pool = shuffleArray(pool);
+        if (countVal !== "ALL") {
+          pool = pool.slice(0, parseInt(countVal, 10));
+        }
+      }
+
+      state.quizSession = {
+        active: true,
+        questions: pool,
+        currentIndex: 0,
+        score: 0,
+        mode: document.getElementById("quiz-mode-select").value,
+        answeredCurrent: false,
+        missed: [],
+        topicStats: {},
+      };
+
+      document.getElementById("quiz-setup-panel").classList.add("hidden");
+      document.getElementById("quiz-results-panel").classList.add("hidden");
+      document.getElementById("quiz-runner-panel").classList.remove("hidden");
+
+      renderQuizQuestion();
+    };
+
+    function renderQuizQuestion() {
+      const qs = state.quizSession;
+      const q = qs.questions[qs.currentIndex];
+      const mod = state.data.modules.find((m) => m.id === q.moduleId);
+
+      qs.answeredCurrent = false;
+      document.getElementById("quiz-progress-label").textContent = `Question ${qs.currentIndex + 1} of ${qs.questions.length}`;
+      document.getElementById("quiz-module-tag").textContent = mod ? mod.title : "Module";
+      document.getElementById("quiz-progress-bar").style.width = `${((qs.currentIndex + 1) / qs.questions.length) * 100}%`;
+      document.getElementById("quiz-question-text").textContent = q.question;
+
+      const feedbackBox = document.getElementById("quiz-feedback-box");
+      feedbackBox.classList.add("hidden");
+      document.getElementById("quiz-next-btn").classList.add("hidden");
+
+      const shuffledOptions = shuffleArray(q.options);
+      const container = document.getElementById("quiz-options-container");
+      container.innerHTML = shuffledOptions
+        .map(
+          (opt) => `
+          <button
+            type="button"
+            data-option="${escapeHtml(opt)}"
+            onclick="window.selectQuizOption(this)"
+            class="quiz-opt-btn w-full text-left p-4 rounded-xl border border-borderline bg-paper hover:bg-white hover:border-sage-500 text-sm text-ink transition"
+          >
+            ${escapeHtml(opt)}
+          </button>
+        `
+        )
+        .join("");
+    }
+
+    window.selectQuizOption = function (btnEl) {
+      const qs = state.quizSession;
+      if (qs.answeredCurrent) return;
+      qs.answeredCurrent = true;
+
+      const q = qs.questions[qs.currentIndex];
+      const chosen = btnEl.dataset.option;
+      const isCorrect = chosen === q.correctAnswer;
+
+      // Track topic stats
+      const mod = state.data.modules.find((m) => m.id === q.moduleId);
+      const modTitle = mod ? mod.title : "General";
+      if (!qs.topicStats[modTitle]) {
+        qs.topicStats[modTitle] = { correct: 0, total: 0 };
+      }
+      qs.topicStats[modTitle].total++;
+
+      if (isCorrect) {
+        qs.score++;
+        qs.topicStats[modTitle].correct++;
+      } else {
+        qs.missed.push(q);
+      }
+
+      // Highlight buttons if instant feedback mode
+      document.querySelectorAll(".quiz-opt-btn").forEach((b) => {
+        b.disabled = true;
+        if (qs.mode === "instant") {
+          if (b.dataset.option === q.correctAnswer) {
+            b.className = "quiz-opt-btn w-full text-left p-4 rounded-xl border-2 border-sage-500 bg-sage-50 text-sm font-semibold text-sage-700";
+          } else if (b === btnEl && !isCorrect) {
+            b.className = "quiz-opt-btn w-full text-left p-4 rounded-xl border-2 border-red-400 bg-red-50 text-sm text-red-800";
+          }
+        } else if (b === btnEl) {
+          b.className = "quiz-opt-btn w-full text-left p-4 rounded-xl border-2 border-sage-500 bg-sage-50 text-sm font-medium text-ink";
+        }
+      });
+
+      if (qs.mode === "instant") {
+        const fb = document.getElementById("quiz-feedback-box");
+        fb.innerHTML = `<strong class="${isCorrect ? "text-sage-700" : "text-red-700"}">${
+          isCorrect ? "Correct!" : "Incorrect."
+        }</strong> ${escapeHtml(q.explanation || `Correct answer: ${q.correctAnswer}`)}`;
+        fb.classList.remove("hidden");
+      }
+
+      const nextBtn = document.getElementById("quiz-next-btn");
+      nextBtn.textContent = qs.currentIndex + 1 < qs.questions.length ? "Next Question" : "Finish Quiz";
+      nextBtn.classList.remove("hidden");
+    };
+
+    window.nextQuizQuestion = async function () {
+      const qs = state.quizSession;
+      if (qs.currentIndex + 1 < qs.questions.length) {
+        qs.currentIndex++;
+        renderQuizQuestion();
+      } else {
+        await finishQuiz();
+      }
+    };
+
+    async function finishQuiz() {
+      const qs = state.quizSession;
+      const pct = Math.round((qs.score / qs.questions.length) * 100);
+
+      state.personalData.quizHistory.push({
+        id: "qh_" + Date.now(),
+        score: qs.score,
+        total: qs.questions.length,
+        percentage: pct,
+        date: new Date().toISOString(),
+      });
+      await persistPersonalWorkspace();
+      rebuildEffectiveData();
+      renderDashboard();
+
+      document.getElementById("quiz-runner-panel").classList.add("hidden");
+      document.getElementById("quiz-results-panel").classList.remove("hidden");
+      document.getElementById("quiz-final-score").textContent = `${qs.score} / ${qs.questions.length} (${pct}%)`;
+
+      const breakdownEl = document.getElementById("quiz-topic-breakdown");
+      breakdownEl.innerHTML = Object.entries(qs.topicStats)
+        .map(([topic, stat]) => {
+          const tPct = Math.round((stat.correct / stat.total) * 100);
+          return `
+            <div class="p-3 rounded-xl bg-paper border border-borderline flex items-center justify-between text-xs">
+              <span class="font-medium text-ink">${escapeHtml(topic)}</span>
+              <span class="font-semibold text-sage-700">${stat.correct}/${stat.total} (${tPct}%)</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      const retryBtn = document.getElementById("btn-retry-missed");
+      if (qs.missed.length > 0) {
+        retryBtn.classList.remove("hidden");
+      } else {
+        retryBtn.classList.add("hidden");
+      }
+    }
+
+    window.retryMissedQuestions = function () {
+      if (state.quizSession.missed.length > 0) {
+        window.startQuiz(shuffleArray(state.quizSession.missed));
+      }
+    };
+
+    window.exitQuiz = function () {
+      document.getElementById("quiz-runner-panel").classList.add("hidden");
+      document.getElementById("quiz-results-panel").classList.add("hidden");
+      document.getElementById("quiz-setup-panel").classList.remove("hidden");
+    };
+
+    // ==================== SMART REVISION SCHEDULE ====================
+    window.handleGenerateSchedule = async function (e) {
+      e.preventDefault();
+      const fallbackDateStr = document.getElementById("sched-exam-date").value;
+      const hoursPerDay = parseInt(document.getElementById("sched-hours").value, 10);
+      const selectedModIds = [...document.querySelectorAll(".sched-mod-cb:checked")].map((cb) => cb.value);
+
+      if (selectedModIds.length === 0) {
+        window.showToast("Select at least one module to schedule.", "error");
+        return;
+      }
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const selectedModules = state.data.modules.filter((m) => selectedModIds.includes(m.id));
+      // Determine latest official exam date among selected modules, or fallback
+      const officialDates = selectedModules
+        .map((m) => m.examDate)
+        .filter(Boolean)
+        .map((d) => new Date(d + "T00:00:00"))
+        .filter((d) => d > today);
+
+      const targetExamDate =
+        officialDates.length > 0
+          ? new Date(Math.max(...officialDates))
+          : new Date(fallbackDateStr + "T00:00:00");
+
+      const diffDays = Math.max(1, Math.min(28, Math.ceil((targetExamDate - today) / (1000 * 60 * 60 * 24))));
+      const newTasks = [];
+
+      const sessionTypes = [
+        { type: "Notes Review", verb: "Summarize key concepts in" },
+        { type: "Active Recall", verb: "Complete flashcard deck for" },
+        { type: "Practice Quiz", verb: "Take 10-question mock quiz on" },
+      ];
+
+      for (let d = 0; d < diffDays; d++) {
+        const dayDate = new Date(today);
+        dayDate.setDate(today.getDate() + d);
+        const dateLabel = dayDate.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        });
+
+        // Filter modules whose exam hasn't passed yet on dayDate
+        const eligibleMods = selectedModules.filter((m) => {
+          if (!m.examDate) return true;
+          return new Date(m.examDate + "T00:00:00") >= dayDate;
+        });
+        const activePool = eligibleMods.length > 0 ? eligibleMods : selectedModules;
+
+        const tasksToday = Math.min(3, Math.max(1, hoursPerDay));
+        for (let t = 0; t < tasksToday; t++) {
+          const mod = activePool[(d + t) % activePool.length];
+          const isFinalStretch = d >= diffDays - 2;
+          const phase = isFinalStretch
+            ? { type: "Final Mock Exam", verb: "Timed mixed exam drill on" }
+            : sessionTypes[(d + t) % sessionTypes.length];
+
+          newTasks.push({
+            id: `task_${Date.now()}_${d}_${t}`,
+            dayIndex: d + 1,
+            dateLabel,
+            moduleId: mod.id,
+            moduleTitle: mod.title,
+            category: phase.type,
+            title: `${phase.verb} ${mod.title}`,
+            completed: false,
+          });
+        }
+      }
+
+      state.personalData.schedule = newTasks;
+      await persistPersonalWorkspace();
+      refreshAllViews();
+      window.showToast(`Generated ${diffDays}-day revision plan (${newTasks.length} sessions)!`, "success");
+    };
+
+    window.toggleScheduleTask = async function (taskId) {
+      const task = state.personalData.schedule.find((t) => t.id === taskId);
+      if (task) {
+        task.completed = !task.completed;
+        await persistPersonalWorkspace();
+        refreshAllViews();
+      }
+    };
+
+    function renderSchedule() {
+      const container = document.getElementById("schedule-days-container");
+      const summaryEl = document.getElementById("sched-summary-text");
+      const badgeEl = document.getElementById("sched-badge");
+      const tasks = state.data.schedule;
+
+      if (tasks.length === 0) {
+        summaryEl.textContent = "No active study plan yet.";
+        badgeEl.textContent = "0% Done";
+        container.innerHTML = `
+          <div class="bg-white border border-borderline rounded-2xl p-8 text-center text-sm text-ink-muted">
+            Select your upcoming exam date and modules on the left to build a structured revision timetable.
+          </div>
+        `;
+        return;
+      }
+
+      const done = tasks.filter((t) => t.completed).length;
+      const pct = Math.round((done / tasks.length) * 100);
+      summaryEl.textContent = `${done} of ${tasks.length} study blocks completed`;
+      badgeEl.textContent = `${pct}% Done`;
+
+      // Group by dateLabel
+      const grouped = {};
+      tasks.forEach((t) => {
+        if (!grouped[t.dateLabel]) grouped[t.dateLabel] = [];
+        grouped[t.dateLabel].push(t);
+      });
+
+      container.innerHTML = Object.entries(grouped)
+        .map(
+          ([dateLabel, dayTasks]) => `
+          <div class="bg-white border border-borderline rounded-2xl p-4 sm:p-5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-borderline pb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-sage-700">${escapeHtml(dateLabel)}</span>
+              <span class="text-[11px] text-ink-subtle">${dayTasks.filter((x) => x.completed).length}/${dayTasks.length} completed</span>
+            </div>
+            <div class="space-y-2">
+              ${dayTasks
+                .map(
+                  (t) => `
+                  <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-paper border border-borderline cursor-pointer hover:border-sage-400 transition">
+                    <div class="flex items-center gap-3">
+                      <input type="checkbox" ${t.completed ? "checked" : ""} onchange="window.toggleScheduleTask('${t.id}')" class="accent-sage-600 w-4 h-4 rounded" />
+                      <div>
+                        <p class="text-sm font-medium ${t.completed ? "line-through text-ink-subtle" : "text-ink"}">${escapeHtml(t.title)}</p>
+                        <span class="text-[11px] text-ink-muted">${escapeHtml(t.category)}</span>
+                      </div>
+                    </div>
+                  </label>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    // Boot Application
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
